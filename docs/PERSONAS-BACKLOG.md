@@ -29,17 +29,17 @@
 | 7 | Hulk | Marvel | ✅ |
 | 8 | Wolverine | Marvel | ✅ |
 | 9 | Professor X | Marvel | ✅ |
-| 10 | Reed Richards / Sr. Fantástico | Marvel | ⬜ |
-| 11 | Nick Fury | Marvel | ⬜ |
-| 12 | Hawkeye / Gavião Arqueiro | Marvel | ⬜ |
-| 13 | Black Widow / Viúva Negra | Marvel | ⬜ |
-| 14 | Deadpool / Mercenário Tagarela | Marvel | ⬜ ⭐ |
-| 15 | Moon Knight / Cavaleiro da Lua | Marvel | ⬜ |
-| 16 | Daredevil / Demolidor | Marvel | ⬜ |
-| 17 | Ghost Rider / Motoqueiro Fantasma | Marvel | ⬜ |
-| 18 | Silver Surfer / Surfista Prateado | Marvel | ⬜ |
-| 19 | Scarlet Witch / Feiticeira Escarlate | Marvel | ⬜ |
-| 20 | Vision / Visão | Marvel | ⬜ |
+| 10 | Reed Richards / Sr. Fantástico | Marvel | ✅ |
+| 11 | Nick Fury | Marvel | ✅ |
+| 12 | Hawkeye / Gavião Arqueiro | Marvel | ✅ |
+| 13 | Black Widow / Viúva Negra | Marvel | ✅ |
+| 14 | Deadpool / Mercenário Tagarela | Marvel | ✅ |
+| 15 | Moon Knight / Cavaleiro da Lua | Marvel | ✅ |
+| 16 | Daredevil / Demolidor | Marvel | ✅ |
+| 17 | Ghost Rider / Motoqueiro Fantasma | Marvel | ✅ |
+| 18 | Silver Surfer / Surfista Prateado | Marvel | ✅ |
+| 19 | Scarlet Witch / Feiticeira Escarlate | Marvel | ✅ |
+| 20 | Vision / Visão | Marvel | ✅ |
 
 ---
 
@@ -49,22 +49,22 @@
 |---|---------|----------|--------|
 | 21 | Batman / Homem-Morcego | DC | ✅ |
 | 22 | Superman / Super-Homem | DC | ✅ |
-| 23 | Wonder Woman / Mulher-Maravilha | DC | ⬜ |
-| 24 | The Flash / Flash | DC | ⬜ |
-| 25 | Green Lantern / Lanterna Verde | DC | ⬜ |
-| 26 | Aquaman | DC | ⬜ |
-| 27 | Cyborg / Ciborgue | DC | ⬜ |
-| 28 | Nightwing | DC | ⬜ |
-| 29 | Oracle (Barbara Gordon) | DC | ⬜ |
-| 30 | Green Arrow / Arqueiro Verde | DC | ⬜ |
-| 31 | Martian Manhunter / Caçador de Marte | DC | ⬜ |
-| 32 | Shazam | DC | ⬜ |
-| 33 | Lex Luthor | DC | ⬜ |
-| 34 | Joker / Coringa | DC | ⬜ |
-| 35 | Catwoman / Mulher-Gato | DC | ⬜ |
-| 36 | Riddler / Charada | DC | ⬜ |
-| 37 | Two-Face / Duas-Caras | DC | ⬜ |
-| 38 | Harley Quinn / Arlequina | DC | ⬜ |
+| 23 | Wonder Woman / Mulher-Maravilha | DC | ✅ |
+| 24 | The Flash / Flash | DC | ✅ |
+| 25 | Green Lantern / Lanterna Verde | DC | ✅ |
+| 26 | Aquaman | DC | ✅ |
+| 27 | Cyborg / Ciborgue | DC | ✅ |
+| 28 | Nightwing / Rapina Noturna | DC | ✅ |
+| 29 | Oracle (Barbara Gordon) / Oráculo | DC | ✅ |
+| 30 | Green Arrow / Arqueiro Verde | DC | ✅ |
+| 31 | Martian Manhunter / Caçador de Marte | DC | ✅ |
+| 32 | Shazam | DC | ✅ |
+| 33 | Lex Luthor | DC | ✅ |
+| 34 | Joker / Coringa | DC | ✅ |
+| 35 | Catwoman / Mulher-Gato | DC | ✅ |
+| 36 | Riddler / Charada | DC | ✅ |
+| 37 | Two-Face / Duas-Caras | DC | ✅ |
+| 38 | Harley Quinn / Arlequina | DC | ✅ |
 
 ---
 
@@ -335,8 +335,8 @@
 | Lote 6 — Diário de Pilar | 3 |
 | Lote 6 — Roblox | 2 |
 | **Total** | **218** |
-| **Já criadas** | **76** |
-| **Pendentes** | **142** |
+| **Já criadas** | **104** |
+| **Pendentes** | **114** |
 
 ---
 
