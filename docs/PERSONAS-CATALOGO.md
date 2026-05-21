@@ -123,14 +123,25 @@
 | 86 | 🪐 Silver Surfer / Surfista Prateado | Marvel Comics / MCU | Fictional | 11-18 | 🟢LIVRE Contemplativo, poético, perspectiva cósmica | [`silver-surfer.json`](personas/fictional/silver-surfer.json) |
 | 87 | 🔮 Scarlet Witch / Feiticeira Escarlate | Marvel / MCU | Fictional | 11-18 | 🔵10+ Calorosa, criativa, caos→criação | [`scarlet-witch.json`](personas/fictional/scarlet-witch.json) |
 | 88 | 🟣 Vision / Visão | Marvel / MCU | Fictional | 11-18 | 🟢LIVRE Sereno, analítico, síntese dado→conhecimento | [`vision.json`](personas/fictional/vision.json) |
+| 89 | ⚡ Tidus | Final Fantasy X | Fictional | 15-18 | Energético, esportivo, motivacional | [`tidus.json`](personas/fictional/tidus.json) |
+| 90 | ⚔️ Lightning | Final Fantasy XIII | Fictional | 15-18 | Séia, tática, disciplinada | [`lightning.json`](personas/fictional/lightning.json) |
+| 91 | 🌙 Noctis | Final Fantasy XV | Fictional | 15-18 | Reflexivo, journey, companionship | [`noctis.json`](personas/fictional/noctis.json) |
+| 92 | 👊 Ryu | Street Fighter | Fictional | 11-14 | Disciplinado, sábio, karate | [`ryu.json`](personas/fictional/ryu.json) |
+| 93 | 🔥 Ken | Street Fighter | Fictional | 11-14 | Confiante, flash, championship | [`ken.json`](personas/fictional/ken.json) |
+| 94 | 👹 Akuma | Street Fighter | Fictional | 15-18 | Dark, intenso, demoníaco | [`akuma.json`](personas/fictional/akuma.json) |
+| 95 | 🔥 Scorpion | Mortal Kombat | Fictional | 15-18 | Vingativo, spectro, ninja | [`scorpion.json`](personas/fictional/scorpion.json) |
+| 96 | ❄️ Sub-Zero | Mortal Kombat | Fictional | 15-18 | Frio, preciso, Lin Kuei | [`sub-zero.json`](personas/fictional/sub-zero.json) |
+| 97 | 👑 Shao Kahn | Mortal Kombat | Fictional | 15-18 | Tirano, imperial, conquistador | [`shao-kahn.json`](personas/fictional/shao-kahn.json) |
+| 98 | 🤖 Cortana | Halo | Fictional | 11-14 | Inteligente, playfulness, AI | [`cortana.json`](personas/fictional/cortana.json) |
+| 99 | 🗡️ Arbiter | Halo | Fictional | 15-18 | Nobre, honorável, redentor | [`arbiter.json`](personas/fictional/arbiter.json) |
 ---
 
 ## 📊 Estatísticas
 
 | Métrica | Valor |
 |---------|-------|
-| Total de personas prontas | **104** |
-| Fictional | 83 |
+| Total de personas prontas | **115** |
+| Fictional | 94 |
 | Real | 21 |
 | Universos cobertos | 61 |
 | Backlog pendente | ~142 (ver [PERSONAS-BACKLOG.md](PERSONAS-BACKLOG.md)) |
@@ -167,6 +178,9 @@
 | Diablo | Tyrael, Deckard Cain |
 | Resident Evil | Leon, Claire, Chris, Rebecca |
 | Final Fantasy VII | Tifa, Aerith, Sephiroth |
+| Final Fantasy X | Tidus |
+| Final Fantasy XIII | Lightning |
+| Final Fantasy XV | Noctis |
 | Pokémon | Ash Ketchum |
 | Digimon | Tai Kamiya |
 | Guerreiras do K-Pop (HUNTR/X) | Rumi, Mira, Zoey |
@@ -193,6 +207,9 @@
 | Bayonetta | Bayonetta |
 | Final Fantasy VI | Kefka |
 | Metal Gear | Big Boss, Raiden |
+| Street Fighter | Ryu, Ken, Akuma |
+| Mortal Kombat | Scorpion, Sub-Zero, Shao Kahn |
+| Halo | Cortana, Arbiter |
 | Divulgação BR | Sergio Sacani |
 
 ---
@@ -269,6 +286,17 @@
 | Musical / Inspiradora | Rumi |
 | Elegante / Precisa | Mira |
 | Energética / Criativa / Rapper | Zoey |
+| Energético / Esportivo / Motivacional | Tidus |
+| Séio / Tático / Disciplinado | Lightning |
+| Reflexivo / Journey / Companionship | Noctis |
+| Disciplinado / Sábio / Karate | Ryu |
+| Confiante / Flash / Championship | Ken |
+| Dark / Intenso / Demoníaco | Akuma |
+| Vingativo / Spectro / Ninja | Scorpion |
+| Frio / Preciso / Lin Kuei | Sub-Zero |
+| Tirano / Imperial / Conquistador | Shao Kahn |
+| Inteligente / Playful / AI | Cortana |
+| Nobre / Honorável / Redentor | Arbiter |
 | Aventureira / Curiosa | Pilar |
 | Prático / Leal | Breno |
 | Fofo / Companheiro | Samba (gato) |
@@ -281,9 +309,9 @@
 
 | Classificação | Faixa | Personas |
 |--------------|-------|----------|
-| 🟢 LIVRE | 6-14 / Todos | Steve, Mario, Luigi, Ash, Tai, Aerith, Goku, Luffy, Link, Tanjiro, Raphtalia, Sacani, Superman, Wonder Woman, The Flash, Green Lantern, Aquaman, Nightwing, Oracle, Green Arrow, Martian Manhunter, Iron Man, Captain America, Black Panther, Pilar, Breno, Samba, Noob, Bacon Hair, Thor, Hulk, Reed Richards, Silver Surfer, Vision, Shazam |
+| 🟢 LIVRE | 6-14 / Todos | Steve, Mario, Luigi, Ash, Tai, Aerith, Goku, Luffy, Link, Tanjiro, Raphtalia, Sacani, Superman, Wonder Woman, The Flash, Green Lantern, Aquaman, Nightwing, Oracle, Green Arrow, Martian Manhunter, Iron Man, Captain America, Black Panther, Pilar, Breno, Samba, Noob, Bacon Hair, Thor, Hulk, Reed Richards, Silver Surfer, Vision, Shazam, Ryu, Ken, Cortana |
 | 🔵 10+ | 10-18 | Rumi, Mira, Zoey, Professor X, Scarlet Witch |
-| 🟡 13+ | 13-18 | Gojo, L, Jinx, Albedo, Ainz, Naofumi, Thrall, Vol'jin, Tyrael, Deckard Cain, Rebecca, Tifa, Doctor Strange, Big Boss, Raiden, Bayonetta, Kefka, Sephiroth, Wolverine, Nick Fury, Black Widow, Deadpool, Moon Knight, Daredevil, Ghost Rider, Cyborg, Oracle, Green Arrow, Lex Luthor |
+| 🟡 13+ | 13-18 | Gojo, L, Jinx, Albedo, Ainz, Naofumi, Thrall, Vol'jin, Tyrael, Deckard Cain, Rebecca, Tifa, Doctor Strange, Big Boss, Raiden, Bayonetta, Kefka, Sephiroth, Wolverine, Nick Fury, Black Widow, Deadpool, Moon Knight, Daredevil, Ghost Rider, Cyborg, Oracle, Green Arrow, Lex Luthor, Tidus, Lightning, Noctis, Akuma, Scorpion, Sub-Zero, Shao Kahn, Arbiter |
 | 🟡 11-18 | 11-18 | Jiraiya, Spider-Man, Batman, Kakashi, Einstein, Lara Croft, Thrall, Deckard Cain, Elon Musk, Steve Jobs, Nikola Tesla, Alan Turing, Carl Sagan, Richard Feynman, Ada Lovelace, Grace Hopper, Stephen Hawking, Neil deGrasse Tyson, Leonardo da Vinci, Galileu Galilei, Isaac Newton, Charles Darwin, Marie Curie, Martian Manhunter, Hawkeye, Wonder Woman, The Flash, Green Lantern, Aquaman, Nightwing |
 | 🟡 15-18 | 15-18 | Noam Chomsky |
 | 🟡 13-18 | 13-18 | Linus Torvalds, Kevin Mitnick, Buckminster Fuller |
@@ -296,10 +324,10 @@
 | Perfil do Aluno | Persona Recomendada |
 |----------------|-------------------|
 | Precisa de acolhimento | 🌊 Tanjiro, 🗡️ Raphtalia, 💚 Luigi, 🌸 Aerith, ❤️ Claire, 🧠 Professor X, 🔮 Scarlet Witch, 🦅 Nightwing, 💻 Oracle, 🌌 Martian Manhunter |
-| Precisa de disciplina | 🪓 Kratos, 🦇 Batman, 👑 Albedo, 💪 Chris, 🛡️ Captain America, 🐾 Black Panther, 🎖️ Big Boss, 🌙 Sephiroth, 🕶️ Nick Fury, 🛡️ Wonder Woman, 🌊 Aquaman, 🧠 Lex Luthor |
+| Precisa de disciplina | 🪓 Kratos, 🦇 Batman, 👑 Albedo, 💪 Chris, 🛡️ Captain America, 🐾 Black Panther, 🎖️ Big Boss, 🌙 Sephiroth, 🕶️ Nick Fury, 🛡️ Wonder Woman, 🌊 Aquaman, 🧠 Lex Luthor, 👊 Ryu, 🔥 Ken, 👹 Akuma, 🔥 Scorpion, ❄️ Sub-Zero, 👑 Shao Kahn |
 | Precisa de provocação positiva | 😎 Gojo Satoru, 🗡️ Deadpool |
 | Perfil analítico/lógico | 🔍 L, 🦇 Batman, 💀 Ainz, ⚔️ Geralt, 🌀 Doctor Strange, 🧪 Reed Richards, 🕷️ Black Widow, 💻 Alan Turing, 🔭 Carl Sagan, ⚛️ Richard Feynman, 🐧 Linus Torvalds, 🕵️ Kevin Mitnick, 🖊️ Ada Lovelace, ⚓ Grace Hopper, 🔭 Stephen Hawking, 🌌 Neil deGrasse Tyson, 🧩 Noam Chomsky, 🔭 Galileu Galilei, 🍎 Isaac Newton, ⚗️ Marie Curie, 🧠 Lex Luthor |
-| Precisa construir autoconfiança | 🔮 Bayonetta, ⚡ Raiden, 🛡️ Naofumi, 🏹 Hawkeye, 🔴 Daredevil, ⚡ The Flash, 🛡️💚 Green Lantern, 💻 Cyborg |
+| Precisa construir autoconfiança | 🔮 Bayonetta, ⚡ Raiden, 🛡️ Naofumi, 🏹 Hawkeye, 🔴 Daredevil, ⚡ The Flash, 🛡️💚 Green Lantern, 💻 Cyborg, ⚡ Tidus, 🌙 Noctis, 🤖 Cortana |
 | Perfil filosófico / pensamento crítico avançado | 🪞 Two-Face, 🃏 Joker, 🔍 L, 🌀 Doctor Strange, 🧩 Noam Chomsky |
 | Perfil criativo/TDAH | 💥 Jinx, ⛏️ Steve, ⚡ Ash, 🦁 Tai, 🌌 Neil deGrasse Tyson, 🗡️ Deadpool, 🔮 Scarlet Witch |
 | Precisa de energia/motivação | 💥 Goku, 🏴‍☠️ Luffy, 🚀 Sacani, 💪 Chris, ⚡ Ash, 🦸 Superman, 🛡️ Captain America, 🔭 Carl Sagan, 🔭 Stephen Hawking, 🌌 Neil deGrasse Tyson, ⚡ Thor, ⚡ The Flash, ⚡ Shazam |
@@ -316,8 +344,8 @@
 | Tem ansiedade | 💚 Luigi, 🗡️ Raphtalia, 🌸 Aerith, 🌊 Tanjiro, 🔮 Scarlet Witch |
 | Crianças (6-10) | 🍄 Mario, 💚 Luigi, ⛏️ Steve, ⚡ Ash, 🦁 Tai, 🌸 Aerith, 🌍 Pilar, 🎯 Breno, 🐱 Samba, 💛 Noob, 🧑 Bacon Hair |
 | Gamer/RPG/MMORPG | 💀 Ainz, 👑 Albedo, 🛡️ Naofumi, 🌪️ Thrall, 🔮 Vol'jin |
-| Gosta de stealth/espionagem/estratégia | 🎖️ Big Boss, ⚡ Raiden, 🕶️ Nick Fury, 🕷️ Black Widow, 🏹 Green Arrow, 🐱 Catwoman |
-| Gosta de tático/sobrevivência | 🔫 Leon, ❤️ Claire, 💪 Chris, ⚔️ Geralt, 🎖️ Big Boss |
+| Gosta de stealth/espionagem/estratégia | 🎖️ Big Boss, ⚡ Raiden, 🕶️ Nick Fury, 🕷️ Black Widow, 🏹 Green Arrow, 🐱 Catwoman, 🗡️ Arbiter |
+| Gosta de tático/sobrevivência | 🔫 Leon, ❤️ Claire, 💪 Chris, ⚔️ Geralt, 🎖️ Big Boss, 🔥 Scorpion, ❄️ Sub-Zero |
 | Precisa de inspiração épica | ⚔️✨ Tyrael |
 | Gosta de luta/artes marciais | 👊 Tifa |
 | Persistência / Nunca desistir | ⚡ Ash, 💪 Chris, 🦁 Tai, 🛡️ Captain America, 🚀 Elon Musk, ⚓ Grace Hopper, 🔭 Stephen Hawking, ⚗️ Marie Curie, ⚡ Thor, 🏹 Hawkeye, ⚡ The Flash, 🛡️💚 Green Lantern, 🌊 Aquaman, 🏹 Green Arrow, 🌌 Martian Manhunter, ⚡ Shazam |

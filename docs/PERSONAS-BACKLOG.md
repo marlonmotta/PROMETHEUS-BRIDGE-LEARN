@@ -284,17 +284,17 @@
 | 175 | Bayonetta | Bayonetta | ✅ |
 | 176 | Kefka | Final Fantasy VI | ✅ |
 | 177 | Sephiroth | Final Fantasy VII | ✅ |
-| 178 | Tidus | Final Fantasy X | ⬜ |
-| 179 | Lightning | Final Fantasy XIII | ⬜ |
-| 180 | Noctis | Final Fantasy XV | ⬜ |
-| 181 | Ryu | Street Fighter | ⬜ |
-| 182 | Ken | Street Fighter | ⬜ |
-| 183 | Akuma / Gouki | Street Fighter | ⬜ |
-| 184 | Scorpion | Mortal Kombat | ⬜ |
-| 185 | Sub-Zero | Mortal Kombat | ⬜ |
-| 186 | Shao Kahn | Mortal Kombat | ⬜ |
-| 187 | Cortana | Halo | ⬜ |
-| 188 | Arbiter / O Árbitro | Halo | ⬜ |
+| 178 | Tidus | Final Fantasy X | ✅ |
+| 179 | Lightning | Final Fantasy XIII | ✅ |
+| 180 | Noctis | Final Fantasy XV | ✅ |
+| 181 | Ryu | Street Fighter | ✅ |
+| 182 | Ken | Street Fighter | ✅ |
+| 183 | Akuma / Gouki | Street Fighter | ✅ |
+| 184 | Scorpion | Mortal Kombat | ✅ |
+| 185 | Sub-Zero | Mortal Kombat | ✅ |
+| 186 | Shao Kahn | Mortal Kombat | ✅ |
+| 187 | Cortana | Halo | ✅ |
+| 188 | Arbiter / O Árbitro | Halo | ✅ |
 | 189 | Mario | Super Mario | ✅ |
 | 190 | Luigi | Super Mario | ✅ |
 
@@ -334,9 +334,9 @@
 | Lote 6 — K-Pop Warriors | 3 |
 | Lote 6 — Diário de Pilar | 3 |
 | Lote 6 — Roblox | 2 |
-| **Total** | **218** |
-| **Já criadas** | **104** |
-| **Pendentes** | **114** |
+| **Total** | **229** |
+| **Já criadas** | **115** |
+| **Pendentes** | **103** |
 
 ---
 
