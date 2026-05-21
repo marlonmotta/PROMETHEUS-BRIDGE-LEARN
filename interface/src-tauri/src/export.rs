@@ -1035,7 +1035,11 @@ mod tests {
         );
         assert!(result.is_ok());
         let metadata = fs::metadata(&path).unwrap();
-        assert!(metadata.len() > 100, "DOCX mínimo esperado >100 bytes, got: {}", metadata.len());
+        assert!(
+            metadata.len() > 100,
+            "DOCX mínimo esperado >100 bytes, got: {}",
+            metadata.len()
+        );
         let _ = fs::remove_file(&path);
     }
 

@@ -562,9 +562,7 @@ mod tests {
         assert!(try_acquire_rate_limit().is_ok());
         let result = try_acquire_rate_limit();
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .contains("Aguarde alguns segundos"));
+        assert!(result.unwrap_err().contains("Aguarde alguns segundos"));
     }
 
     #[test]
@@ -774,8 +772,7 @@ mod tests {
         LAST_INVOKE_MS.store(0, Ordering::SeqCst);
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
-            when.method(POST)
-                .path("/gemini-2.0-flash:generateContent");
+            when.method(POST).path("/gemini-2.0-flash:generateContent");
             then.status(200).json_body(serde_json::json!({
                 "candidates": [{ "content": { "parts": [{ "text": "ok" }] } }]
             }));
@@ -1135,14 +1132,8 @@ mod tests {
         });
 
         let client = test_client();
-        let result = call_ollama_vision(
-            &client,
-            "",
-            "prompt",
-            "b64",
-            Some(&server.url("/api/chat")),
-        )
-        .await;
+        let result =
+            call_ollama_vision(&client, "", "prompt", "b64", Some(&server.url("/api/chat"))).await;
         assert!(result.is_ok());
         mock.assert();
     }
