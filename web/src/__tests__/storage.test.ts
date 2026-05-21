@@ -82,3 +82,23 @@ describe("setStorage / getStorage (singleton)", () => {
     setStorage(new BrowserStorage());
   });
 });
+
+describe("BrowserStorage - edge cases", () => {
+  it("set e get com objetos serializados", () => {
+    vi.restoreAllMocks();
+    const obj = { nome: "teste", valor: 42, ativo: true };
+    storage.set("pbl_obj", JSON.stringify(obj));
+    const retrieved = storage.get("pbl_obj");
+    expect(retrieved).toBe(JSON.stringify(obj));
+    const parsed = JSON.parse(retrieved!);
+    expect(parsed.nome).toBe("teste");
+  });
+
+  it("remove não lança exceção quando getItem falha", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("StorageError");
+    });
+    expect(() => storage.remove("qualquer")).not.toThrow();
+    vi.restoreAllMocks();
+  });
+});
