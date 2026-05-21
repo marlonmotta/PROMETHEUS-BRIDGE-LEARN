@@ -410,6 +410,7 @@ async fn call_ollama_vision(
     .await
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn call_openai_vision(
     client: &reqwest::Client,
     provider: &str,

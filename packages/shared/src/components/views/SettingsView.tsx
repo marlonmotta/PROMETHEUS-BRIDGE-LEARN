@@ -173,8 +173,9 @@ export default memo(function SettingsView({
                 value={m.value}
                 checked={local.mode === m.value}
                 onChange={() => {
-                  if (m.value !== "offline" || ollamaOnline !== undefined)
+                  if (m.value !== "offline" || ollamaOnline !== undefined) {
                     update({ mode: m.value });
+                  }
                 }}
                 disabled={m.value === "offline" && ollamaOnline === undefined}
                 className="mt-0.5 accent-accent"

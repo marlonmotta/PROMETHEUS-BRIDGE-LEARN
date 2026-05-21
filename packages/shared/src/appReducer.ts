@@ -39,8 +39,7 @@
  * - O singleton garante que o storage correto está disponível sem prop drilling
  */
 
-import type { Persona, Settings, HistoryItem, View } from "./constants";
-import { DEFAULT_SETTINGS, MAX_HISTORY_SIZE } from "./constants";
+import { DEFAULT_SETTINGS, MAX_HISTORY_SIZE, type Persona, type Settings, type HistoryItem, type View } from "./constants";
 import { getStorage } from "./storage";
 
 // ─── State ──────────────────────────────────────────────────────────────────

@@ -22,8 +22,9 @@ const AVATAR_BASE_DEFAULT =
 /** Gera uma cor HSL consistente a partir de uma string (hash determinístico) */
 export function idToColor(id: string): string {
   let hash = 0;
-  for (let i = 0; i < id.length; i++)
+  for (let i = 0; i < id.length; i++) {
     hash = id.charCodeAt(i) + ((hash << 5) - hash);
+  }
   return `hsl(${Math.abs(hash) % 360}, 60%, 45%)`;
 }
 

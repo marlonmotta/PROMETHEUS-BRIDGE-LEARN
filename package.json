@@ -15,7 +15,7 @@
     "test": "npm run test -w web && npm run test -w interface",
     "test:coverage": "npm run test:coverage -w web",
     "lint": "npm run lint -w web && npm run lint -w interface",
-    "lint:shared": "npx eslint packages/shared/src/",
+    "lint:shared": "npx eslint -c web/eslint.config.js packages/shared/src/",
     "typecheck": "npx tsc -b --noEmit -p web && npx tsc -b --noEmit -p interface",
     "typecheck:shared": "npx tsc -b --noEmit -p packages/shared"
   }
