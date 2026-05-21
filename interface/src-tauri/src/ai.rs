@@ -583,7 +583,8 @@ mod tests {
         let mock = server.mock(|when, then| {
             when.method(POST)
                 .path("/api/chat")
-                .body_contains(r#"{"model":"llama3","stream":false}"#);
+                .body_contains(r#""model":"llama3""#)
+                .body_contains(r#""stream":false"#);
             then.status(200).json_body(serde_json::json!({
                 "message": { "content": "resposta do ollama" }
             }));
