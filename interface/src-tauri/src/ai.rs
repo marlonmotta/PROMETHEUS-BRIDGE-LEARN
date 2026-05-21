@@ -222,12 +222,7 @@ async fn call_ollama(
             { "role": "user",   "content": user_content }
         ]
     });
-    send_and_parse(
-        client.post(url).json(&body),
-        "/message/content",
-        "Ollama",
-    )
-    .await
+    send_and_parse(client.post(url).json(&body), "/message/content", "Ollama").await
 }
 
 async fn call_gemini(
@@ -377,8 +372,10 @@ pub async fn extract_image_text(
     } else if provider == "anthropic" {
         call_anthropic_vision(client, &api_key, &model, ocr_prompt, mime, &b64, None).await
     } else {
-        call_openai_vision(client, &provider, &api_key, &model, ocr_prompt, mime, &b64, None)
-            .await
+        call_openai_vision(
+            client, &provider, &api_key, &model, ocr_prompt, mime, &b64, None,
+        )
+        .await
     }
 }
 
