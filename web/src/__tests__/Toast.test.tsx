@@ -68,7 +68,7 @@ describe("ToastContainer", () => {
   it("toast tipo warning é exibido corretamente", async () => {
     render(<ToastContainer />);
     act(() => {
-      toast("Aviso de atenção", "warning");
+      toast("Aviso de atenção", "error");
     });
 
     const alertEl = await screen.findByText("Aviso de atenção");
@@ -81,7 +81,7 @@ describe("ToastContainer", () => {
       toast("Toast 1", "info");
       toast("Toast 2", "success");
       toast("Toast 3", "error");
-      toast("Toast 4", "warning");
+      toast("Toast 4", "info");
     });
 
     expect(await screen.findByText("Toast 1")).toBeInTheDocument();

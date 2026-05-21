@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useImportFile } from "../hooks/useImportFile";
 import { DEFAULT_SETTINGS } from "@pbl/shared/constants";
+import type { AppAction } from "@pbl/shared/appReducer";
 
 const mockExtractTextFromFile = vi.fn();
 const mockExtractTextFromImage = vi.fn();
@@ -21,10 +22,10 @@ vi.mock("@pbl/shared/import", () => ({
 }));
 
 describe("useImportFile", () => {
-  let dispatch: ReturnType<typeof vi.fn>;
+  let dispatch: import("react").Dispatch<AppAction> & ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
-    dispatch = vi.fn();
+    dispatch = vi.fn() as any;
     vi.clearAllMocks();
   });
 
