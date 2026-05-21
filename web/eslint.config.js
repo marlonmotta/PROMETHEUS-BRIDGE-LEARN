@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 
-export default tseslint.config(
+export default [
   { ignores: ["dist", "node_modules"] },
 
   js.configs.recommended,
@@ -56,4 +56,4 @@ export default tseslint.config(
       "no-throw-literal": "error",
     },
   },
-);
+];
