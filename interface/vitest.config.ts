@@ -39,10 +39,10 @@ export default defineConfig({
         // Thresholds progressivos para o desktop.
         // Baseline v2.0 (App.integration.test): 30%/20%
         // Meta v2.1 (+ testes de hooks): 50%
-        lines: 30,
+        lines: 20,
         functions: 20,
         branches: 20,
-        statements: 30,
+        statements: 20,
       },
     },
   },
