@@ -14,6 +14,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"*.{json,cjs,ts}\"",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"*.{json,cjs,ts}\"",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:watch": "vitest"
   },
   "dependencies": {

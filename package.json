@@ -8,5 +8,15 @@
     "packages/*",
     "interface",
     "web"
-  ]
+  ],
+  "scripts": {
+    "dev": "npm run dev -w web",
+    "build": "npm run build -w web",
+    "test": "npm run test -w web && npm run test -w interface",
+    "test:coverage": "npm run test:coverage -w web",
+    "lint": "npm run lint -w web && npm run lint -w interface",
+    "lint:shared": "npx eslint packages/shared/src/",
+    "typecheck": "npx tsc -b --noEmit -p web && npx tsc -b --noEmit -p interface",
+    "typecheck:shared": "npx tsc -b --noEmit -p packages/shared"
+  }
 }
