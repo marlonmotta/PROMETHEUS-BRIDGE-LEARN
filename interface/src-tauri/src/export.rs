@@ -149,12 +149,23 @@ fn md_inline_to_html(text: &str) -> String {
     let mut remaining = out.as_str();
 
     while !remaining.is_empty() {
-        if let Some(pos) = remaining.find("**") {
+        if let Some(pos) = remaining.find("***") {
+            result.push_str(&html_escape(&remaining[..pos]));
+            remaining = &remaining[pos + 3..];
+            if let Some(end) = remaining.find("***") {
+                result.push_str("<strong><em>");
+                result.push_str(&html_escape(&remaining[..end]));
+                result.push_str("</em></strong>");
+                remaining = &remaining[end + 3..];
+            } else {
+                result.push_str("***");
+            }
+        } else if let Some(pos) = remaining.find("**") {
             result.push_str(&html_escape(&remaining[..pos]));
             remaining = &remaining[pos + 2..];
             if let Some(end) = remaining.find("**") {
                 result.push_str("<strong>");
-                result.push_str(&html_escape(&remaining[..end]));
+                result.push_str(&md_inline_to_html(&remaining[..end]));
                 result.push_str("</strong>");
                 remaining = &remaining[end + 2..];
             } else {
@@ -165,7 +176,7 @@ fn md_inline_to_html(text: &str) -> String {
             remaining = &remaining[pos + 1..];
             if let Some(end) = remaining.find('*') {
                 result.push_str("<em>");
-                result.push_str(&html_escape(&remaining[..end]));
+                result.push_str(&md_inline_to_html(&remaining[..end]));
                 result.push_str("</em>");
                 remaining = &remaining[end + 1..];
             } else {
@@ -1035,7 +1046,11 @@ mod tests {
         );
         assert!(result.is_ok());
         let metadata = fs::metadata(&path).unwrap();
-        assert!(metadata.len() > 100, "DOCX mínimo esperado >100 bytes, got: {}", metadata.len());
+        assert!(
+            metadata.len() > 100,
+            "DOCX mínimo esperado >100 bytes, got: {}",
+            metadata.len()
+        );
         let _ = fs::remove_file(&path);
     }
 

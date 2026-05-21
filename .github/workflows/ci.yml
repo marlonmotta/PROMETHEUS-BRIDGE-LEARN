@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, develop]
   pull_request:
-    branches: [main, dev]
+    branches: [main, develop]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -43,6 +43,15 @@ jobs:
       - name: Lint (interface)
         run: npm run lint -w interface
 
+      # ── Shared (packages/shared) ──────────────────────────
+      # O kernel compartilhado não tem testes próprios, mas
+      # validamos lint e typecheck para garantir integridade.
+      - name: Lint (shared)
+        run: npm run lint:shared
+
+      - name: TypeCheck (shared)
+        run: npm run typecheck:shared
+
       # ── TypeScript ─────────────────────────────────────────
       - name: TypeCheck (web)
         run: npx tsc -b --noEmit
@@ -56,8 +65,8 @@ jobs:
       - name: Tests + Coverage (web)
         run: npm run test:coverage -w web
 
-      - name: Tests (interface)
-        run: npm test -w interface
+      - name: Tests + Coverage (interface)
+        run: npm run test:coverage -w interface
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v4

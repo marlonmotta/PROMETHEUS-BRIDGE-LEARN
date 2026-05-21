@@ -222,12 +222,7 @@ async fn call_ollama(
             { "role": "user",   "content": user_content }
         ]
     });
-    send_and_parse(
-        client.post(url).json(&body),
-        "/message/content",
-        "Ollama",
-    )
-    .await
+    send_and_parse(client.post(url).json(&body), "/message/content", "Ollama").await
 }
 
 async fn call_gemini(
@@ -377,8 +372,10 @@ pub async fn extract_image_text(
     } else if provider == "anthropic" {
         call_anthropic_vision(client, &api_key, &model, ocr_prompt, mime, &b64, None).await
     } else {
-        call_openai_vision(client, &provider, &api_key, &model, ocr_prompt, mime, &b64, None)
-            .await
+        call_openai_vision(
+            client, &provider, &api_key, &model, ocr_prompt, mime, &b64, None,
+        )
+        .await
     }
 }
 
@@ -410,6 +407,7 @@ async fn call_ollama_vision(
     .await
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn call_openai_vision(
     client: &reqwest::Client,
     provider: &str,
@@ -561,9 +559,7 @@ mod tests {
         assert!(try_acquire_rate_limit().is_ok());
         let result = try_acquire_rate_limit();
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .contains("Aguarde alguns segundos"));
+        assert!(result.unwrap_err().contains("Aguarde alguns segundos"));
     }
 
     #[test]
@@ -587,7 +583,8 @@ mod tests {
         let mock = server.mock(|when, then| {
             when.method(POST)
                 .path("/api/chat")
-                .json_body_partial(r#"{"model":"llama3","stream":false}"#);
+                .body_contains(r#""model":"llama3""#)
+                .body_contains(r#""stream":false"#);
             then.status(200).json_body(serde_json::json!({
                 "message": { "content": "resposta do ollama" }
             }));
@@ -616,11 +613,11 @@ mod tests {
         let mock = server.mock(|when, then| {
             when.method(POST)
                 .path("/api/chat")
-                .json_body_partial(r#""model":"meu-modelo""#)
-                .json_body_partial(r#""role":"system""#)
-                .json_body_partial(r#""content":"instrucoes do sistema""#)
-                .json_body_partial(r#""role":"user""#)
-                .json_body_partial(r#""content":"conteudo do aluno""#);
+                .body_contains(r#""model":"meu-modelo""#)
+                .body_contains(r#""role":"system""#)
+                .body_contains(r#""content":"instrucoes do sistema""#)
+                .body_contains(r#""role":"user""#)
+                .body_contains(r#""content":"conteudo do aluno""#);
             then.status(200).json_body(serde_json::json!({
                 "message": { "content": "texto adaptado" }
             }));
@@ -646,7 +643,7 @@ mod tests {
         let mock = server.mock(|when, then| {
             when.method(POST)
                 .path("/api/chat")
-                .json_body_partial(r#""model":"llama3""#);
+                .body_contains(r#""model":"llama3""#);
             then.status(200).json_body(serde_json::json!({
                 "message": { "content": "ok" }
             }));
@@ -745,9 +742,9 @@ mod tests {
             when.method(POST)
                 .path("/gemini-pro:generateContent")
                 .header("x-goog-api-key", "chave-google")
-                .json_body_partial(r#""text":"conteudo usuario""#)
-                .json_body_partial(r#""text":"sistema prompt""#)
-                .json_body_partial(r#""maxOutputTokens":8192"#);
+                .body_contains(r#""text":"conteudo usuario""#)
+                .body_contains(r#""text":"sistema prompt""#)
+                .body_contains(r#""maxOutputTokens":8192"#);
             then.status(200).json_body(serde_json::json!({
                 "candidates": [{ "content": { "parts": [{ "text": "resposta gemini" }] } }]
             }));
@@ -773,8 +770,7 @@ mod tests {
         LAST_INVOKE_MS.store(0, Ordering::SeqCst);
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
-            when.method(POST)
-                .path("/gemini-2.0-flash:generateContent");
+            when.method(POST).path("/gemini-2.0-flash:generateContent");
             then.status(200).json_body(serde_json::json!({
                 "candidates": [{ "content": { "parts": [{ "text": "ok" }] } }]
             }));
@@ -855,10 +851,10 @@ mod tests {
                 .path("/v1/messages")
                 .header("x-api-key", "chave-claude")
                 .header("anthropic-version", "2023-06-01")
-                .json_body_partial(r#""model":"claude-3-opus""#)
-                .json_body_partial(r#""max_tokens":8192"#)
-                .json_body_partial(r#""system":"instrucoes""#)
-                .json_body_partial(r#""content":"texto usuario""#);
+                .body_contains(r#""model":"claude-3-opus""#)
+                .body_contains(r#""max_tokens":8192"#)
+                .body_contains(r#""system":"instrucoes""#)
+                .body_contains(r#""content":"texto usuario""#);
             then.status(200).json_body(serde_json::json!({
                 "content": [{ "text": "resposta claude" }]
             }));
@@ -885,7 +881,7 @@ mod tests {
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
             when.method(POST)
-                .json_body_partial(r#""model":"claude-3-5-sonnet-20241022""#);
+                .body_contains(r#""model":"claude-3-5-sonnet-20241022""#);
             then.status(200).json_body(serde_json::json!({
                 "content": [{ "text": "ok" }]
             }));
@@ -937,11 +933,11 @@ mod tests {
         let mock = server.mock(|when, then| {
             when.method(POST)
                 .header("Authorization", "Bearer chave-openai")
-                .json_body_partial(r#""model":"gpt-4o""#)
-                .json_body_partial(r#""role":"system""#)
-                .json_body_partial(r#""content":"sistema prompt""#)
-                .json_body_partial(r#""role":"user""#)
-                .json_body_partial(r#""content":"texto usuario""#);
+                .body_contains(r#""model":"gpt-4o""#)
+                .body_contains(r#""role":"system""#)
+                .body_contains(r#""content":"sistema prompt""#)
+                .body_contains(r#""role":"user""#)
+                .body_contains(r#""content":"texto usuario""#);
             then.status(200).json_body(serde_json::json!({
                 "choices": [{ "message": { "content": "resposta openai" } }]
             }));
@@ -1020,7 +1016,7 @@ mod tests {
         LAST_INVOKE_MS.store(0, Ordering::SeqCst);
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
-            when.method(POST).json_body_partial(r#""model":"gpt-5.4""#);
+            when.method(POST).body_contains(r#""model":"gpt-5.4""#);
             then.status(200).json_body(serde_json::json!({
                 "choices": [{ "message": { "content": "ok" } }]
             }));
@@ -1102,8 +1098,8 @@ mod tests {
         let mock = server.mock(|when, then| {
             when.method(POST)
                 .path("/api/chat")
-                .json_body_partial(r#""role":"user""#)
-                .json_body_partial(r#""images":["aW1hZ2Vt""#);
+                .body_contains(r#""role":"user""#)
+                .body_contains(r#""images":["aW1hZ2Vt""#);
             then.status(200).json_body(serde_json::json!({
                 "message": { "content": "texto extraido da imagem" }
             }));
@@ -1127,21 +1123,15 @@ mod tests {
         LAST_INVOKE_MS.store(0, Ordering::SeqCst);
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
-            when.method(POST).json_body_partial(r#""model":"llava""#);
+            when.method(POST).body_contains(r#""model":"llava""#);
             then.status(200).json_body(serde_json::json!({
                 "message": { "content": "ok" }
             }));
         });
 
         let client = test_client();
-        let result = call_ollama_vision(
-            &client,
-            "",
-            "prompt",
-            "b64",
-            Some(&server.url("/api/chat")),
-        )
-        .await;
+        let result =
+            call_ollama_vision(&client, "", "prompt", "b64", Some(&server.url("/api/chat"))).await;
         assert!(result.is_ok());
         mock.assert();
     }
@@ -1152,9 +1142,9 @@ mod tests {
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
             when.method(POST)
-                .json_body_partial(r#""inlineData""#)
-                .json_body_partial(r#""mimeType":"image/png""#)
-                .json_body_partial(r#""data":"b64data""#);
+                .body_contains(r#""inlineData""#)
+                .body_contains(r#""mimeType":"image/png""#)
+                .body_contains(r#""data":"b64data""#);
             then.status(200).json_body(serde_json::json!({
                 "candidates": [{ "content": { "parts": [{ "text": "texto extraido" }] } }]
             }));
@@ -1181,8 +1171,8 @@ mod tests {
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
             when.method(POST)
-                .json_body_partial(r#""type":"image_url""#)
-                .json_body_partial("data:image/jpeg;base64,b64img");
+                .body_contains(r#""type":"image_url""#)
+                .body_contains("data:image/jpeg;base64,b64img");
             then.status(200).json_body(serde_json::json!({
                 "choices": [{ "message": { "content": "texto extraido" } }]
             }));
@@ -1210,9 +1200,9 @@ mod tests {
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
             when.method(POST)
-                .json_body_partial(r#""type":"image""#)
-                .json_body_partial(r#""type":"base64""#)
-                .json_body_partial(r#""media_type":"image/webp""#);
+                .body_contains(r#""type":"image""#)
+                .body_contains(r#""type":"base64""#)
+                .body_contains(r#""media_type":"image/webp""#);
             then.status(200).json_body(serde_json::json!({
                 "content": [{ "text": "texto extraido" }]
             }));

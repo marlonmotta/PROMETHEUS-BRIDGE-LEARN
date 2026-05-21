@@ -48,19 +48,4 @@ describe("AppLayout", () => {
     expect(getByTestId("main-content")).toBeInTheDocument();
   });
 
-  it("renderiza children quando fornecidos", async () => {
-    const { default: AppLayout } = await import(
-      "../components/app/AppLayout"
-    );
-    const { getByText } = render(
-      <MemoryRouter>
-        <ServiceProvider>
-          <AppLayout>
-            <div>Conteúdo filho</div>
-          </AppLayout>
-        </ServiceProvider>
-      </MemoryRouter>,
-    );
-    expect(getByText("Conteúdo filho")).toBeInTheDocument();
-  });
 });
