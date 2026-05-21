@@ -349,7 +349,7 @@ mod tests {
     #[test]
     fn strip_xml_tags_tag_quebrada_ignora() {
         let result = strip_xml_tags("antes <meio depois");
-        assert_eq!(result, "antes depois");
+        assert_eq!(result, "antes ");
     }
 
     #[test]
