@@ -140,11 +140,11 @@
 
 | Métrica | Valor |
 |---------|-------|
-| Total de personas prontas | **115** |
-| Fictional | 94 |
+| Total de personas prontas | **140** |
+| Fictional | 119 |
 | Real | 21 |
-| Universos cobertos | 61 |
-| Backlog pendente | ~142 (ver [PERSONAS-BACKLOG.md](PERSONAS-BACKLOG.md)) |
+| Universos cobertos | 68 |
+| Backlog pendente | ~78 (ver [PERSONAS-BACKLOG.md](PERSONAS-BACKLOG.md)) |
 
 ---
 
@@ -152,19 +152,28 @@
 
 | Universo | Personas Disponíveis |
 |----------|---------------------|
-| Naruto | Jiraiya Sensei, Kakashi |
+| Naruto | Jiraiya Sensei, Kakashi, Sasuke, Itachi |
 | Marvel / MCU | Spider-Man, Iron Man, Captain America, Black Panther, Doctor Strange, Thor, Hulk, Hawkeye, Deadpool, Moon Knight, Ghost Rider, Silver Surfer, Scarlet Witch, Vision |
 | Marvel / MCU / Hell's Kitchen | Daredevil |
 | Marvel / X-Men | Wolverine, Professor X |
 | Marvel / Quarteto Fantástico | Reed Richards / Sr. Fantástico |
 | Marvel / S.H.I.E.L.D. | Nick Fury, Black Widow |
 | DC Comics | Batman, Superman, Wonder Woman, The Flash, Green Lantern, Aquaman, Cyborg, Nightwing, Oracle, Green Arrow, Martian Manhunter, Shazam, Lex Luthor, Joker, Catwoman, Riddler, Two-Face, Harley Quinn |
-| Dragon Ball | Goku |
+| Dragon Ball | Goku, Vegeta |
 | Minecraft | Steve |
-| One Piece | Luffy |
-| Jujutsu Kaisen | Gojo Satoru |
-| Death Note | L |
-| Demon Slayer | Tanjiro |
+| One Piece | Luffy, Zoro, Sanji, Nami |
+| Jujutsu Kaisen | Gojo Satoru, Itadori Yuji |
+| Death Note | L, Light Yagami |
+| Demon Slayer | Tanjiro, Nezuko |
+| Attack on Titan | Levi Ackerman, Eren Yeager |
+| Fullmetal Alchemist | Edward Elric, Roy Mustang |
+| Code Geass | Lelouch |
+| Berserk | Guts, Griffith |
+| Cowboy Bebop | Spike Spiegel |
+| Ghost in the Shell | Motoko Kusanagi |
+| Hellsing | Alucard |
+| One Punch Man | Saitama, Genos |
+| Hunter x Hunter | Killua, Gon, Hisoka, Meruem |
 | God of War | Kratos |
 | Zelda | Link |
 | Assassin's Creed | Ezio Auditore |

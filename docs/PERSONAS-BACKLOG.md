@@ -73,37 +73,37 @@
 | # | Persona | Universo | Status |
 |---|---------|----------|--------|
 | 39 | Goku | Dragon Ball | ✅ |
-| 40 | Vegeta | Dragon Ball | ⬜ |
-| 41 | Naruto | Naruto | ⬜ |
-| 42 | Sasuke | Naruto | ⬜ |
+| 40 | Vegeta | Dragon Ball | ✅ |
+| 41 | Naruto | Naruto | ✅ |
+| 42 | Sasuke | Naruto | ✅ |
 | 43 | Kakashi | Naruto | ✅ |
-| 44 | Light Yagami | Death Note | ⬜ |
+| 44 | Light Yagami | Death Note | ✅ |
 | 45 | L | Death Note | ✅ |
-| 46 | Lelouch | Code Geass | ⬜ |
-| 47 | Edward Elric | FMA | ⬜ |
-| 48 | Roy Mustang | FMA | ⬜ |
-| 49 | Levi Ackerman | Attack on Titan | ⬜ |
-| 50 | Eren Yeager | Attack on Titan | ⬜ |
+| 46 | Lelouch | Code Geass | ✅ |
+| 47 | Edward Elric | FMA | ✅ |
+| 48 | Roy Mustang | FMA | ✅ |
+| 49 | Levi Ackerman | Attack on Titan | ✅ |
+| 50 | Eren Yeager | Attack on Titan | ✅ |
 | 51 | Luffy | One Piece | ✅ |
-| 52 | Zoro | One Piece | ⬜ |
-| 53 | Sanji | One Piece | ⬜ |
-| 54 | Nami | One Piece | ⬜ |
+| 52 | Zoro | One Piece | ✅ |
+| 53 | Sanji | One Piece | ✅ |
+| 54 | Nami | One Piece | ✅ |
 | 55 | Gojo Satoru | Jujutsu Kaisen | ✅ |
-| 56 | Itadori Yuji | Jujutsu Kaisen | ⬜ |
+| 56 | Itadori Yuji | Jujutsu Kaisen | ✅ |
 | 57 | Tanjiro | Demon Slayer | ✅ |
-| 58 | Nezuko | Demon Slayer | ⬜ |
-| 59 | Guts | Berserk | ⬜ |
-| 60 | Griffith | Berserk | ⬜ |
-| 61 | Spike Spiegel | Cowboy Bebop | ⬜ |
-| 62 | Motoko Kusanagi | Ghost in the Shell | ⬜ |
-| 63 | Alucard | Hellsing | ⬜ |
-| 64 | Saitama | One Punch Man | ⬜ |
-| 65 | Genos | One Punch Man | ⬜ |
-| 66 | Killua | Hunter x Hunter | ⬜ |
-| 67 | Gon | Hunter x Hunter | ⬜ |
-| 68 | Hisoka | Hunter x Hunter | ⬜ |
-| 69 | Meruem | Hunter x Hunter | ⬜ |
-| 70 | Itachi | Naruto | ⬜ |
+| 58 | Nezuko | Demon Slayer | ✅ |
+| 59 | Guts | Berserk | ✅ |
+| 60 | Griffith | Berserk | ✅ |
+| 61 | Spike Spiegel | Cowboy Bebop | ✅ |
+| 62 | Motoko Kusanagi | Ghost in the Shell | ✅ |
+| 63 | Alucard | Hellsing | ✅ |
+| 64 | Saitama | One Punch Man | ✅ |
+| 65 | Genos | One Punch Man | ✅ |
+| 66 | Killua | Hunter x Hunter | ✅ |
+| 67 | Gon | Hunter x Hunter | ✅ |
+| 68 | Hisoka | Hunter x Hunter | ✅ |
+| 69 | Meruem | Hunter x Hunter | ✅ |
+| 70 | Itachi | Naruto | ✅ |
 
 ---
 
@@ -335,8 +335,8 @@
 | Lote 6 — Diário de Pilar | 3 |
 | Lote 6 — Roblox | 2 |
 | **Total** | **229** |
-| **Já criadas** | **115** |
-| **Pendentes** | **103** |
+| **Já criadas** | **140** |
+| **Pendentes** | **78** |
 
 ---
 
