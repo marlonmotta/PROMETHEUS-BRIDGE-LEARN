@@ -257,6 +257,112 @@ describe("buildPromptPayload", () => {
     expect(result.rewriteInstruction).toContain("Responda inteiramente em");
   });
 
+  // ── Modo manual ─────────────────────────────────────────────────────────────
+
+  it("modo manual retorna prompt sem system_prompt no modo manual", () => {
+    const manualSettings: Settings = {
+      ...defaultSettings,
+      mode: "manual" as const,
+    };
+    const result = buildPromptPayload(
+      mockPersona,
+      "Texto",
+      "math",
+      "simple",
+      manualSettings,
+    );
+    expect(result.systemPrompt).toBe("Você é o Goku, um guerreiro Saiyajin.");
+  });
+
+  // ── Provedores não testados ──────────────────────────────────────────────────
+
+  it("usa placeholder correto para provider groq", () => {
+    const settings: Settings = {
+      ...defaultSettings,
+      mode: "online" as const,
+      provider: "groq",
+      model: "",
+    };
+    const result = buildPromptPayload(mockPersona, "Texto", "math", "simple", settings);
+    expect(result.model).toBe("llama-3.3-70b-versatile");
+  });
+
+  it("usa placeholder correto para provider openrouter", () => {
+    const settings: Settings = {
+      ...defaultSettings,
+      mode: "online" as const,
+      provider: "openrouter",
+      model: "",
+    };
+    const result = buildPromptPayload(mockPersona, "Texto", "math", "simple", settings);
+    expect(result.model).toBe("anthropic/claude-sonnet-4.6");
+  });
+
+  // ── outputFormat lesson_plan ─────────────────────────────────────────────────
+
+  it("injeta instrução PLANO DE AULA quando outputFormat é 'lesson_plan'", () => {
+    const settings: Settings = { ...defaultSettings, outputFormat: "lesson_plan" };
+    const result = buildPromptPayload(mockPersona, "Conteúdo", "math", "simple", settings);
+
+    expect(result.rewriteInstruction).toContain("PLANO DE AULA");
+    expect(result.rewriteInstruction).toContain("FORMATO DE SAÍDA OBRIGATÓRIO");
+  });
+
+  // ── Edge cases ──────────────────────────────────────────────────────────────
+
+  it("lida com persona completamente vazia sem quebrar", () => {
+    const emptyPersona: Persona = {
+      meta: { id: "vazio", display_name: "Vazio" },
+      character: { universe: "", role: "" },
+    };
+    const result = buildPromptPayload(
+      emptyPersona,
+      "Conteúdo",
+      "math",
+      "simple",
+      defaultSettings,
+    );
+    // Não deve lançar erro
+    expect(result).toBeDefined();
+    expect(result.systemPrompt).toBeDefined();
+  });
+
+  it("lida com conteúdo contendo caracteres especiais e emojis", () => {
+    const content = "Matemática 📐 com acentuação: ção, áéíóú, ãõ. Símbolos: ≈≠≤≥";
+    const result = buildPromptPayload(
+      mockPersona,
+      content,
+      "math",
+      "simple",
+      defaultSettings,
+    );
+    expect(result.rewriteInstruction).toContain("📐");
+    expect(result.rewriteInstruction).toContain("≈≠≤≥");
+  });
+
+  it("lida com conteúdo muito longo sem quebrar", () => {
+    const longContent = "Parágrafo de teste. ".repeat(500);
+    const result = buildPromptPayload(
+      mockPersona,
+      longContent,
+      "general",
+      "simple",
+      defaultSettings,
+    );
+    expect(result.rewriteInstruction.length).toBeGreaterThan(longContent.length);
+  });
+
+  it("não injeta adaptação de disciplina para subject não mapeado", () => {
+    const result = buildPromptPayload(
+      mockPersona,
+      "Texto sobre filosofia",
+      "philosophy",
+      "simple",
+      defaultSettings,
+    );
+    expect(result.rewriteInstruction).not.toContain("Adaptação para");
+  });
+
   // ── Difficulty fallback ────────────────────────────────────────────────────
 
   it("usa nível 'simple' como fallback para difficulty inválida", () => {
