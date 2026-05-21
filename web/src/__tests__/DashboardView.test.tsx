@@ -2,8 +2,9 @@
  * Testes de componente para DashboardView.
  *
  * Cobre: renderização, seleção de persona, textarea, botão "Adaptar Conteúdo"
- * (habilitado/desabilitado), estado de carregamento, importação condicional
- * e exibição de resultado.
+ * (habilitado/desabilitado), estado de carregamento, importação condicional,
+ * exibição de resultado, selectors de assunto e dificuldade, callbacks de
+ * favorito e salvamento.
  */
 
 import { describe, it, expect, vi } from "vitest";
@@ -60,13 +61,11 @@ function renderDashboard(overrides = {}) {
 describe("DashboardView", () => {
   it("renderiza a persona Naruto no seletor", () => {
     renderDashboard();
-    // DashboardView shows only first name in the card (split(' ')[0])
     expect(screen.getByText("Naruto")).toBeInTheDocument();
   });
 
   it("exibe label 'Conteúdo educacional'", () => {
     renderDashboard();
-    // Label contains a child button when onImportFile is provided; use exact:false
     const matches = screen.getAllByText(/Conteúdo educacional/i);
     expect(matches.length).toBeGreaterThan(0);
   });
@@ -80,7 +79,6 @@ describe("DashboardView", () => {
 
   it("dispara onSelectPersona ao clicar em uma persona", () => {
     const { onSelectPersona } = renderDashboard();
-    // Persona card shows first name only, click the button containing it
     const allBtns = screen.getAllByRole("button");
     const personaBtn = allBtns.find((b) =>
       b.textContent?.includes("Naruto")
@@ -140,5 +138,77 @@ describe("DashboardView", () => {
     expect(
       screen.getByText("Resultado adaptado pelo Naruto")
     ).toBeInTheDocument();
+  });
+
+  it("dispara onSubjectChange ao selecionar assunto", () => {
+    const { onSubjectChange } = renderDashboard();
+    const subjectSelects = screen.getAllByRole("combobox");
+    const subjectSelect = subjectSelects[0];
+    fireEvent.change(subjectSelect, { target: { value: "math" } });
+    expect(onSubjectChange).toHaveBeenCalledWith("math");
+  });
+
+  it("dispara onDifficultyChange ao selecionar dificuldade", () => {
+    const { onDifficultyChange } = renderDashboard();
+    const selectElements = screen.getAllByRole("combobox");
+    const difficultySelect = selectElements[1];
+    fireEvent.change(difficultySelect, { target: { value: "avancado" } });
+    expect(onDifficultyChange).toHaveBeenCalledWith("avancado");
+  });
+
+  it("exibe botão de favorito no painel de detalhes da persona", () => {
+    renderDashboard({ selectedPersona: persona, favorites: new Set<string>() });
+    expect(screen.getByLabelText(/Adicionar aos favoritos/i)).toBeInTheDocument();
+  });
+
+  it("clicar no favorito dispara onToggleFavorite", () => {
+    const { onToggleFavorite } = renderDashboard({
+      selectedPersona: persona,
+      favorites: new Set<string>(),
+    });
+    const favBtn = screen.getByLabelText(/Adicionar aos favoritos/i);
+    fireEvent.click(favBtn);
+    expect(onToggleFavorite).toHaveBeenCalledWith("naruto");
+  });
+
+  it("botão salvar histórico visível após resultado", () => {
+    renderDashboard({ result: "resultado adaptado", selectedPersona: persona });
+    expect(screen.getByText(/salvar/i)).toBeInTheDocument();
+  });
+
+  it("clicar em salvar histórico dispara onSaveHistory", () => {
+    const { onSaveHistory } = renderDashboard({
+      result: "resultado adaptado",
+      selectedPersona: persona,
+      resultSaved: false,
+    });
+    const saveBtn = screen.getByText(/salvar/i);
+    fireEvent.click(saveBtn);
+    expect(onSaveHistory).toHaveBeenCalledOnce();
+  });
+
+  it("botão salvar fica desabilitado após salvamento (resultSaved=true)", () => {
+    renderDashboard({
+      result: "resultado adaptado",
+      selectedPersona: persona,
+      resultSaved: true,
+    });
+    const saveBtn = screen.getByRole("button", { name: /Salvo/i });
+    expect(saveBtn).toBeDisabled();
+  });
+
+  it("exibe mensagem quando lista de personas está vazia", () => {
+    renderDashboard({ personas: [] });
+    expect(screen.getByText(/Nenhuma persona/i)).toBeInTheDocument();
+  });
+
+  it("botão de copiar resultado está visível", () => {
+    renderDashboard({ result: "resultado adaptado", selectedPersona: persona });
+    expect(screen.getByText(/copiar/i)).toBeInTheDocument();
+  });
+
+  it("exibe placeholder quando não há resultado", () => {
+    renderDashboard({ result: "" });
+    expect(screen.getByText(/Selecione uma persona/i)).toBeInTheDocument();
   });
 });
