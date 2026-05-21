@@ -200,7 +200,7 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         "guts",
         include_str!("../../../personas/fictional/guts.json"),
     ),
-(
+    (
         "goku",
         include_str!("../../../personas/fictional/goku.json"),
     ),
@@ -252,10 +252,7 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         "kakashi",
         include_str!("../../../personas/fictional/kakashi.json"),
     ),
-    (
-        "ken",
-        include_str!("../../../personas/fictional/ken.json"),
-    ),
+    ("ken", include_str!("../../../personas/fictional/ken.json")),
     (
         "kefka",
         include_str!("../../../personas/fictional/kefka.json"),
@@ -416,10 +413,7 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         "rumi",
         include_str!("../../../personas/fictional/rumi.json"),
     ),
-    (
-        "ryu",
-        include_str!("../../../personas/fictional/ryu.json"),
-    ),
+    ("ryu", include_str!("../../../personas/fictional/ryu.json")),
     (
         "saitama",
         include_str!("../../../personas/fictional/saitama.json"),
