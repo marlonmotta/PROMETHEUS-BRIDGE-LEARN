@@ -135,4 +135,54 @@ describe("webExportFile - edge cases", () => {
     expect(text).toBe("conteúdo do docx");
     expect(spy).toHaveBeenCalled();
   });
+
+  it("converte links [texto](url) como texto com fallback", async () => {
+    webExportFile("Veja [Google](https://google.com) aqui", "html");
+    const text = await capturedBlob!.text();
+    expect(text).toContain("[Google](https://google.com)");
+  });
+
+  it("preserva código inline `codigo` sem quebrar", async () => {
+    webExportFile("Use `console.log()` para debug", "html");
+    const text = await capturedBlob!.text();
+    expect(text).toContain("console.log()");
+  });
+
+  it("converte headings nível 3 a 6", async () => {
+    webExportFile(
+      "### H3\n#### H4\n##### H5\n###### H6",
+      "html",
+    );
+    const text = await capturedBlob!.text();
+    expect(text).toContain("<h3>H3</h3>");
+    expect(text).toContain("<h4>H4</h4>");
+    expect(text).toContain("<h5>H5</h5>");
+    expect(text).toContain("<h6>H6</h6>");
+  });
+
+  it("converte bold e itálico combinados no mesmo texto", async () => {
+    webExportFile("***negrito e itálico*** combinados", "html");
+    const text = await capturedBlob!.text();
+    expect(text).toContain("<strong><em>negrito e itálico</em></strong>");
+  });
+
+  it("converte bold dentro de item de lista", async () => {
+    webExportFile("- Item com **destaque** na lista", "html");
+    const text = await capturedBlob!.text();
+    expect(text).toContain("<strong>destaque</strong>");
+    expect(text).toContain("<li>");
+  });
+
+  it("exporta conteúdo vazio sem erro em qualquer formato", async () => {
+    expect(() => webExportFile("", "txt")).not.toThrow();
+    expect(() => webExportFile("", "md")).not.toThrow();
+    expect(() => webExportFile("", "html")).not.toThrow();
+  });
+
+  it("exporta conteúdo com caracteres unicode e acentos", async () => {
+    webExportFile("Ação: 日本語 e русский текст", "txt");
+    const text = await capturedBlob!.text();
+    expect(text).toContain("日本語");
+    expect(text).toContain("русский");
+  });
 });

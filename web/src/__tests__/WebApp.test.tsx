@@ -4,9 +4,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 
-// Mock do service
 const mockService = {
   loadPersonas: vi.fn().mockResolvedValue([
     { meta: { id: "test-1", display_name: "Persona A" }, _source: "remote" },
@@ -28,12 +27,14 @@ vi.mock("@/providers/useService", () => ({
   useService: () => mockService,
 }));
 
-// Mock do Sidebar — usa props reais do WebApp: view, setView
+// Mock do Sidebar
 vi.mock("@/components/app/Sidebar", () => ({
   default: ({ view, setView }: { view: string; setView: (v: string) => void }) => (
     <nav data-testid="sidebar">
       <button onClick={() => setView("home")}>Home</button>
       <button onClick={() => setView("personas")}>Personas</button>
+      <button onClick={() => setView("settings")}>Settings</button>
+      <button onClick={() => setView("history")}>History</button>
       <span data-testid="active-view">{view}</span>
     </nav>
   ),
@@ -153,5 +154,61 @@ describe("WebApp", () => {
     await waitFor(() => {
       expect(screen.getByTestId("home-view")).toHaveTextContent("2 personas");
     });
+  });
+
+  it("navega para dashboard ao clicar no botão correspondente", async () => {
+    render(<WebApp />);
+    await waitFor(() => {
+      expect(screen.getByTestId("home-view")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Personas"));
+    await waitFor(() => {
+      expect(screen.getByTestId("active-view")).toHaveTextContent("personas");
+    });
+  });
+
+  it("navega para settings ao clicar no botão correspondente", async () => {
+    render(<WebApp />);
+    await waitFor(() => {
+      expect(screen.getByTestId("sidebar")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Settings"));
+    await waitFor(() => {
+      expect(screen.getByTestId("active-view")).toHaveTextContent("settings");
+    });
+  });
+
+  it("navega para histórico ao clicar no botão correspondente", async () => {
+    render(<WebApp />);
+    await waitFor(() => {
+      expect(screen.getByTestId("sidebar")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("History"));
+    await waitFor(() => {
+      expect(screen.getByTestId("active-view")).toHaveTextContent("history");
+    });
+  });
+
+  it("alternar entre views preserva o estado de personas carregadas", async () => {
+    render(<WebApp />);
+    await waitFor(() => {
+      expect(mockService.loadPersonas).toHaveBeenCalledTimes(1);
+    });
+
+    fireEvent.click(screen.getByText("Personas"));
+    await waitFor(() => {
+      expect(screen.getByTestId("active-view")).toHaveTextContent("personas");
+    });
+
+    fireEvent.click(screen.getByText("Home"));
+    await waitFor(() => {
+      expect(screen.getByTestId("active-view")).toHaveTextContent("home");
+    });
+
+    // loadPersonas só deve ter sido chamado uma vez (na inicialização)
+    expect(mockService.loadPersonas).toHaveBeenCalledTimes(1);
   });
 });

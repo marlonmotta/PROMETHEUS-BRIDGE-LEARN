@@ -973,4 +973,158 @@ mod tests {
         assert!(metadata.len() > 0);
         let _ = fs::remove_file(&path);
     }
+
+    // ── md_inline_to_html: bold+italic combinado ────────────────────────────
+
+    #[test]
+    fn md_inline_converte_bold_e_italic_combinado() {
+        let out = md_inline_to_html("***negrito e itálico***");
+        // *** é interpretado como bold (**) que envolve italic (*)
+        assert!(out.contains("<strong>"), "got: {out}");
+        assert!(out.contains("<em>"), "got: {out}");
+    }
+
+    // ── generate_html: headings hierárquicos ────────────────────────────────
+
+    #[test]
+    fn html_gerado_contem_headings_hierarquicos() {
+        let dir = env::temp_dir().join("pbl_test_hierarchy.html");
+        let path = dir.to_str().unwrap().to_string();
+        let result = export_file(
+            "# H1\n## H2\n### H3\n#### H4\n##### H5\n###### H6".to_string(),
+            "html".to_string(),
+            path.clone(),
+        );
+        assert!(result.is_ok());
+        let content = std::fs::read_to_string(&path).unwrap();
+        assert!(content.contains("<h1>H1</h1>"), "got: {content}");
+        assert!(content.contains("<h2>H2</h2>"));
+        assert!(content.contains("<h3>H3</h3>"));
+        assert!(content.contains("<h4>H4</h4>"));
+        assert!(content.contains("<h5>H5</h5>"));
+        assert!(content.contains("<h6>H6</h6>"));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn html_gerado_contem_lista_ordenada() {
+        let dir = env::temp_dir().join("pbl_test_ol.html");
+        let path = dir.to_str().unwrap().to_string();
+        let result = export_file(
+            "1. Primeiro\n2. Segundo".to_string(),
+            "html".to_string(),
+            path.clone(),
+        );
+        assert!(result.is_ok());
+        let content = std::fs::read_to_string(&path).unwrap();
+        assert!(content.contains("<ol>"), "got: {content}");
+        assert!(content.contains("<li>Primeiro</li>"));
+        let _ = std::fs::remove_file(&path);
+    }
+
+    // ── generate_docx: conteúdo com formatação ──────────────────────────────
+
+    #[test]
+    fn docx_gerado_com_heading_produz_arquivo_valido() {
+        let dir = env::temp_dir().join("pbl_test_docx_h1.docx");
+        let path = dir.to_str().unwrap().to_string();
+        let result = export_file(
+            "# Título Centralizado\n\nTexto normal".to_string(),
+            "docx".to_string(),
+            path.clone(),
+        );
+        assert!(result.is_ok());
+        let metadata = fs::metadata(&path).unwrap();
+        assert!(metadata.len() > 100, "DOCX mínimo esperado >100 bytes, got: {}", metadata.len());
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn docx_gerado_com_bold_produz_arquivo_valido() {
+        let dir = env::temp_dir().join("pbl_test_docx_bold.docx");
+        let path = dir.to_str().unwrap().to_string();
+        let result = export_file(
+            "Texto com **negrito** e *itálico*".to_string(),
+            "docx".to_string(),
+            path.clone(),
+        );
+        assert!(result.is_ok());
+        let metadata = fs::metadata(&path).unwrap();
+        assert!(metadata.len() > 100);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn docx_gerado_com_quote_produz_arquivo_valido() {
+        let dir = env::temp_dir().join("pbl_test_docx_quote.docx");
+        let path = dir.to_str().unwrap().to_string();
+        let result = export_file(
+            "> Citação com formatação especial".to_string(),
+            "docx".to_string(),
+            path.clone(),
+        );
+        assert!(result.is_ok());
+        let metadata = fs::metadata(&path).unwrap();
+        assert!(metadata.len() > 100);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn docx_gerado_com_unicode_produz_arquivo_valido() {
+        let dir = env::temp_dir().join("pbl_test_docx_unicode.docx");
+        let path = dir.to_str().unwrap().to_string();
+        let result = export_file(
+            "Conteúdo com acentuação: ação, coração, você".to_string(),
+            "docx".to_string(),
+            path.clone(),
+        );
+        assert!(result.is_ok());
+        let metadata = fs::metadata(&path).unwrap();
+        assert!(metadata.len() > 100);
+        let _ = fs::remove_file(&path);
+    }
+
+    // ── validate_export_path: segurança de diretórios ────────────────────────
+
+    #[test]
+    fn valida_rejeita_diretorio_sistema_windows() {
+        #[cfg(target_os = "windows")]
+        {
+            let result = validate_export_path("C:\\Windows\\System32\\test.txt", "txt");
+            assert!(result.is_err());
+        }
+    }
+
+    #[test]
+    fn valida_rejeita_program_files() {
+        #[cfg(target_os = "windows")]
+        {
+            let result = validate_export_path("C:\\Program Files\\test.txt", "txt");
+            assert!(result.is_err());
+        }
+    }
+
+    #[test]
+    fn valida_path_sem_diretorio_pai_funciona() {
+        // Apenas nome do arquivo sem caminho - extensão válida
+        let result = validate_export_path("arquivo.txt", "txt");
+        assert!(result.is_ok());
+    }
+
+    // ── parse_md_line: bold + italic combinado ──────────────────────────────
+
+    #[test]
+    fn parse_md_line_nao_panica_com_bold_italic() {
+        let _p = parse_md_line("***negrito e itálico*** texto normal");
+    }
+
+    #[test]
+    fn parse_md_line_nao_panica_com_italic() {
+        let _p = parse_md_line("texto *itálico* aqui");
+    }
+
+    #[test]
+    fn parse_md_line_nao_panica_sem_formatacao() {
+        let _p = parse_md_line("texto sem nenhum marcador");
+    }
 }

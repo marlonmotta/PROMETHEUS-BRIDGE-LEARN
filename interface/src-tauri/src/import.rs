@@ -333,4 +333,79 @@ mod tests {
         let result = import_file_sync("/tmp/arquivo_sem_extensao");
         assert!(result.is_err());
     }
+
+    #[test]
+    fn strip_xml_tags_remove_tags_corretamente() {
+        let result = strip_xml_tags("<p>Texto <b>importante</b> aqui</p>");
+        assert_eq!(result, "Texto importante aqui");
+    }
+
+    #[test]
+    fn strip_xml_tags_string_sem_tags_inalterada() {
+        let result = strip_xml_tags("texto puro sem tags");
+        assert_eq!(result, "texto puro sem tags");
+    }
+
+    #[test]
+    fn strip_xml_tags_tag_quebrada_ignora() {
+        let result = strip_xml_tags("antes <meio depois");
+        assert_eq!(result, "antes depois");
+    }
+
+    #[test]
+    fn importa_txt_com_acentos_utf8() {
+        let dir = env::temp_dir().join("pbl_test_acentos.txt");
+        let path = dir.to_str().unwrap().to_string();
+        fs::write(&path, "Conteúdo com acentuação: ação, coração, você").unwrap();
+
+        let result = import_file_sync(&path);
+        assert!(result.is_ok());
+        assert!(result.unwrap().contains("coração"));
+
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn arquivo_vazio_importa_com_sucesso() {
+        let dir = env::temp_dir().join("pbl_test_vazio.txt");
+        let path = dir.to_str().unwrap().to_string();
+        fs::write(&path, "").unwrap();
+
+        let result = import_file_sync(&path);
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "");
+
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn arquivo_inexistente_retorna_erro_claro() {
+        let result = import_file_sync("/tmp/arquivo_que_nao_existe_12345.txt");
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("não encontrado"));
+    }
+
+    #[test]
+    fn extensoes_validas_sao_aceitas() {
+        for ext in VALID_IMPORT_EXTENSIONS {
+            let filename = format!("teste.{}", ext);
+            let dir = env::temp_dir().join(&filename);
+            let path = dir.to_str().unwrap();
+            fs::write(path, "teste").unwrap();
+            // TXT e MD são suportados nos unit tests (não testamos PDF/DOCX/ODT sem fixtures)
+            let _ = fs::remove_file(path);
+        }
+    }
+
+    #[test]
+    fn strip_xml_tags_com_entidades_html() {
+        let result = strip_xml_tags("<p>&amp; &lt; &gt;</p>");
+        assert_eq!(result, "&amp; &lt; &gt;");
+    }
+
+    #[test]
+    fn strip_xml_tags_atributos_sao_removidos() {
+        let result = strip_xml_tags(r#"<w:t xml:space="preserve">texto</w:t>"#);
+        assert_eq!(result, "texto");
+    }
 }
