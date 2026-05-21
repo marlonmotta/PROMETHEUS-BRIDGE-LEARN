@@ -30,3 +30,6 @@ pdf-extract = "0.10"
 zip = "2"
 base64 = "0.22"
 keyring = { version = "3", features = ["sync-secret-service", "apple-native", "windows-native"] }
+
+[dev-dependencies]
+httpmock = "0.7"

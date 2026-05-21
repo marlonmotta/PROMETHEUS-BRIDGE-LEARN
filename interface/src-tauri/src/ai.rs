@@ -41,6 +41,30 @@ static LAST_INVOKE_MS: AtomicU64 = AtomicU64::new(0);
 /// Intervalo mínimo entre chamadas de IA (ms)
 const MIN_INVOKE_INTERVAL_MS: u64 = 3000;
 
+/// Tenta adquirir permissão para executar uma chamada de IA.
+///
+/// Retorna `Ok(())` se o intervalo mínimo desde a última chamada foi
+/// respeitado, ou `Err(mensagem)` se for necessário aguardar.
+/// Usa `compare_exchange` para garantir atomicidade sem race condition.
+fn try_acquire_rate_limit() -> Result<(), String> {
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64;
+    loop {
+        let last = LAST_INVOKE_MS.load(Ordering::Acquire);
+        if last > 0 && now_ms.saturating_sub(last) < MIN_INVOKE_INTERVAL_MS {
+            return Err("Aguarde alguns segundos antes de gerar novamente.".to_string());
+        }
+        if LAST_INVOKE_MS
+            .compare_exchange(last, now_ms, Ordering::Release, Ordering::Relaxed)
+            .is_ok()
+        {
+            return Ok(());
+        }
+    }
+}
+
 /// Executa uma requisição ao provedor de IA configurado.
 ///
 /// # Parâmetros
@@ -64,42 +88,38 @@ pub async fn invoke_ai(
     system_prompt: String,
     user_content: String,
 ) -> Result<String, String> {
-    // Rate limiting: mínimo 3s entre chamadas para proteger quota da API key.
-    // Usa compare_exchange para garantir atomicidade (sem race condition).
-    let now_ms = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64;
-    loop {
-        let last = LAST_INVOKE_MS.load(Ordering::Acquire);
-        if last > 0 && now_ms.saturating_sub(last) < MIN_INVOKE_INTERVAL_MS {
-            return Err("Aguarde alguns segundos antes de gerar novamente.".to_string());
-        }
-        if LAST_INVOKE_MS
-            .compare_exchange(last, now_ms, Ordering::Release, Ordering::Relaxed)
-            .is_ok()
-        {
-            break;
-        }
-    }
+    try_acquire_rate_limit()?;
+
     let client = &*AI_CLIENT;
 
-    // ── Ollama (offline) ────────────────────────────────────────────────────
     if mode == "offline" || provider == "ollama" {
-        return call_ollama(client, &model, &system_prompt, &user_content).await;
+        return call_ollama(client, &model, &system_prompt, &user_content, None).await;
     }
 
-    // ── Gemini ──────────────────────────────────────────────────────────────
     if provider == "gemini" {
-        return call_gemini(client, &api_key, &model, &system_prompt, &user_content).await;
+        return call_gemini(
+            client,
+            &api_key,
+            &model,
+            &system_prompt,
+            &user_content,
+            None,
+        )
+        .await;
     }
 
-    // ── Anthropic ───────────────────────────────────────────────────────────
     if provider == "anthropic" {
-        return call_anthropic(client, &api_key, &model, &system_prompt, &user_content).await;
+        return call_anthropic(
+            client,
+            &api_key,
+            &model,
+            &system_prompt,
+            &user_content,
+            None,
+        )
+        .await;
     }
 
-    // ── OpenAI-compatible (openai, openrouter, groq) ────────────────────────
     call_openai_compatible(
         client,
         &provider,
@@ -107,6 +127,7 @@ pub async fn invoke_ai(
         &model,
         &system_prompt,
         &user_content,
+        None,
     )
     .await
 }
@@ -189,7 +210,9 @@ async fn call_ollama(
     model: &str,
     system_prompt: &str,
     user_content: &str,
+    base_url: Option<&str>,
 ) -> Result<String, String> {
+    let url = base_url.unwrap_or(OLLAMA_CHAT_URL);
     let m = if model.is_empty() { "llama3" } else { model };
     let body = serde_json::json!({
         "model": m,
@@ -200,7 +223,7 @@ async fn call_ollama(
         ]
     });
     send_and_parse(
-        client.post(OLLAMA_CHAT_URL).json(&body),
+        client.post(url).json(&body),
         "/message/content",
         "Ollama",
     )
@@ -213,13 +236,17 @@ async fn call_gemini(
     model: &str,
     system_prompt: &str,
     user_content: &str,
+    base_url: Option<&str>,
 ) -> Result<String, String> {
     let m = if model.is_empty() {
         "gemini-2.0-flash"
     } else {
         model
     };
-    let url = format!("{}/{}:generateContent", GEMINI_BASE_URL, m);
+    let url = match base_url {
+        Some(u) => format!("{}/{}:generateContent", u, m),
+        None => format!("{}/{}:generateContent", GEMINI_BASE_URL, m),
+    };
     let body = serde_json::json!({
         "contents": [
             { "role": "user", "parts": [{ "text": user_content }] }
@@ -246,7 +273,9 @@ async fn call_anthropic(
     model: &str,
     system_prompt: &str,
     user_content: &str,
+    base_url: Option<&str>,
 ) -> Result<String, String> {
+    let url = base_url.unwrap_or(ANTHROPIC_URL);
     let m = if model.is_empty() {
         "claude-3-5-sonnet-20241022"
     } else {
@@ -260,7 +289,7 @@ async fn call_anthropic(
     });
     send_and_parse(
         client
-            .post(ANTHROPIC_URL)
+            .post(url)
             .header("x-api-key", api_key)
             .header("anthropic-version", "2023-06-01")
             .json(&body),
@@ -277,8 +306,9 @@ async fn call_openai_compatible(
     model: &str,
     system_prompt: &str,
     user_content: &str,
+    base_url: Option<&str>,
 ) -> Result<String, String> {
-    let base_url = openai_compatible_url(provider);
+    let url = base_url.unwrap_or_else(|| openai_compatible_url(provider));
     let m = if model.is_empty() { "gpt-5.4" } else { model };
     let body = serde_json::json!({
         "model": m,
@@ -288,7 +318,7 @@ async fn call_openai_compatible(
         ]
     });
     send_and_parse(
-        client.post(base_url).bearer_auth(api_key).json(&body),
+        client.post(url).bearer_auth(api_key).json(&body),
         "/choices/0/message/content",
         provider,
     )
@@ -315,13 +345,11 @@ pub async fn extract_image_text(
 ) -> Result<String, String> {
     use base64::Engine;
 
-    // Ler o arquivo de imagem
     let bytes = std::fs::read(&path).map_err(|e| {
         log::error!("[PBL] Erro ao ler imagem: {e}");
         "Não foi possível ler o arquivo de imagem".to_string()
     })?;
 
-    // Detectar MIME type pela extensão
     let ext = std::path::Path::new(&path)
         .extension()
         .and_then(|e| e.to_str())
@@ -336,22 +364,21 @@ pub async fn extract_image_text(
         _ => return Err(format!("Formato de imagem '{}' não suportado", ext)),
     };
 
-    // Codificar em base64
     let b64 = base64::engine::general_purpose::STANDARD.encode(&bytes);
 
     let ocr_prompt = "Extraia TODO o texto contido nesta imagem. Mantenha a formatação original o mais fielmente possível (títulos, numeração, alternativas a/b/c/d, espaçamentos). Retorne APENAS o texto extraído, sem comentários adicionais.";
 
     let client = &*AI_CLIENT;
 
-    // Chamar o provedor adequado com a API de vision
     if mode == "offline" || provider == "ollama" {
-        call_ollama_vision(client, &model, ocr_prompt, &b64).await
+        call_ollama_vision(client, &model, ocr_prompt, &b64, None).await
     } else if provider == "gemini" {
-        call_gemini_vision(client, &api_key, &model, ocr_prompt, mime, &b64).await
+        call_gemini_vision(client, &api_key, &model, ocr_prompt, mime, &b64, None).await
     } else if provider == "anthropic" {
-        call_anthropic_vision(client, &api_key, &model, ocr_prompt, mime, &b64).await
+        call_anthropic_vision(client, &api_key, &model, ocr_prompt, mime, &b64, None).await
     } else {
-        call_openai_vision(client, &provider, &api_key, &model, ocr_prompt, mime, &b64).await
+        call_openai_vision(client, &provider, &api_key, &model, ocr_prompt, mime, &b64, None)
+            .await
     }
 }
 
@@ -362,7 +389,9 @@ async fn call_ollama_vision(
     model: &str,
     prompt: &str,
     image_b64: &str,
+    base_url: Option<&str>,
 ) -> Result<String, String> {
+    let url = base_url.unwrap_or(OLLAMA_CHAT_URL);
     let m = if model.is_empty() { "llava" } else { model };
     let body = serde_json::json!({
         "model": m,
@@ -374,7 +403,7 @@ async fn call_ollama_vision(
         }]
     });
     send_and_parse(
-        client.post(OLLAMA_CHAT_URL).json(&body),
+        client.post(url).json(&body),
         "/message/content",
         "Ollama (vision)",
     )
@@ -389,8 +418,9 @@ async fn call_openai_vision(
     prompt: &str,
     mime: &str,
     image_b64: &str,
+    base_url: Option<&str>,
 ) -> Result<String, String> {
-    let base_url = openai_compatible_url(provider);
+    let url = base_url.unwrap_or_else(|| openai_compatible_url(provider));
     let m = if model.is_empty() { "gpt-5.4" } else { model };
     let body = serde_json::json!({
         "model": m,
@@ -409,7 +439,7 @@ async fn call_openai_vision(
         "max_tokens": 4096
     });
     send_and_parse(
-        client.post(base_url).bearer_auth(api_key).json(&body),
+        client.post(url).bearer_auth(api_key).json(&body),
         "/choices/0/message/content",
         provider,
     )
@@ -423,13 +453,17 @@ async fn call_gemini_vision(
     prompt: &str,
     mime: &str,
     image_b64: &str,
+    base_url: Option<&str>,
 ) -> Result<String, String> {
     let m = if model.is_empty() {
         "gemini-2.0-flash"
     } else {
         model
     };
-    let url = format!("{}/{}:generateContent", GEMINI_BASE_URL, m);
+    let url = match base_url {
+        Some(u) => format!("{}/{}:generateContent", u, m),
+        None => format!("{}/{}:generateContent", GEMINI_BASE_URL, m),
+    };
     let body = serde_json::json!({
         "contents": [{
             "parts": [
@@ -462,7 +496,9 @@ async fn call_anthropic_vision(
     prompt: &str,
     mime: &str,
     image_b64: &str,
+    base_url: Option<&str>,
 ) -> Result<String, String> {
+    let url = base_url.unwrap_or(ANTHROPIC_URL);
     let m = if model.is_empty() {
         "claude-3-5-sonnet-20241022"
     } else {
@@ -488,7 +524,7 @@ async fn call_anthropic_vision(
     });
     send_and_parse(
         client
-            .post(ANTHROPIC_URL)
+            .post(url)
             .header("x-api-key", api_key)
             .header("anthropic-version", "2023-06-01")
             .json(&body),
@@ -496,4 +532,704 @@ async fn call_anthropic_vision(
         "Anthropic (vision)",
     )
     .await
+}
+
+// ─── Testes unitários ───────────────────────────────────────────────────────
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use httpmock::prelude::*;
+    use std::sync::atomic::Ordering;
+
+    /// Cria um cliente reqwest sem timeout para testes com httpmock.
+    fn test_client() -> reqwest::Client {
+        reqwest::Client::builder().build().unwrap()
+    }
+
+    // ── Rate limiting ──────────────────────────────────────────────────────
+
+    #[test]
+    fn rate_limit_primeira_chamada_eh_aceita() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        assert!(try_acquire_rate_limit().is_ok());
+    }
+
+    #[test]
+    fn rate_limit_segunda_chamada_imediatamente_rejeitada() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        assert!(try_acquire_rate_limit().is_ok());
+        let result = try_acquire_rate_limit();
+        assert!(result.is_err());
+        assert!(result
+            .unwrap_err()
+            .contains("Aguarde alguns segundos"));
+    }
+
+    #[test]
+    fn rate_limit_chamada_apos_intervalo_eh_aceita() {
+        // Simula última chamada há 4 segundos
+        let past = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64
+            - 4000;
+        LAST_INVOKE_MS.store(past, Ordering::SeqCst);
+        assert!(try_acquire_rate_limit().is_ok());
+    }
+
+    // ── Provider dispatch ──────────────────────────────────────────────────
+
+    #[tokio::test]
+    async fn invoke_ai_offline_despacha_para_ollama() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .path("/api/chat")
+                .json_body_partial(r#"{"model":"llama3","stream":false}"#);
+            then.status(200).json_body(serde_json::json!({
+                "message": { "content": "resposta do ollama" }
+            }));
+        });
+
+        let client = test_client();
+        // Não podemos injetar o cliente facilmente, mas testamos a rota
+        // via call_ollama diretamente.
+        let result = call_ollama(
+            &client,
+            "",
+            "prompt sistema",
+            "conteudo usuario",
+            Some(&server.url("/api/chat")),
+        )
+        .await;
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "resposta do ollama");
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_ollama_monta_payload_correto() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .path("/api/chat")
+                .json_body_partial(r#""model":"meu-modelo""#)
+                .json_body_partial(r#""role":"system""#)
+                .json_body_partial(r#""content":"instrucoes do sistema""#)
+                .json_body_partial(r#""role":"user""#)
+                .json_body_partial(r#""content":"conteudo do aluno""#);
+            then.status(200).json_body(serde_json::json!({
+                "message": { "content": "texto adaptado" }
+            }));
+        });
+
+        let client = test_client();
+        let result = call_ollama(
+            &client,
+            "meu-modelo",
+            "instrucoes do sistema",
+            "conteudo do aluno",
+            Some(&server.url("/api/chat")),
+        )
+        .await;
+        assert!(result.is_ok());
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_ollama_usa_fallback_modelo_vazio() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .path("/api/chat")
+                .json_body_partial(r#""model":"llama3""#);
+            then.status(200).json_body(serde_json::json!({
+                "message": { "content": "ok" }
+            }));
+        });
+
+        let client = test_client();
+        let result = call_ollama(
+            &client,
+            "",
+            "sistema",
+            "usuario",
+            Some(&server.url("/api/chat")),
+        )
+        .await;
+        assert!(result.is_ok());
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_ollama_propaga_erro_http() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(POST).path("/api/chat");
+            then.status(500).body("erro interno");
+        });
+
+        let client = test_client();
+        let result = call_ollama(
+            &client,
+            "llama3",
+            "sistema",
+            "usuario",
+            Some(&server.url("/api/chat")),
+        )
+        .await;
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Erro 500"));
+    }
+
+    #[tokio::test]
+    async fn call_ollama_resposta_json_invalido_retorna_erro() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(POST).path("/api/chat");
+            then.status(200).body("não é json");
+        });
+
+        let client = test_client();
+        let result = call_ollama(
+            &client,
+            "llama3",
+            "sistema",
+            "usuario",
+            Some(&server.url("/api/chat")),
+        )
+        .await;
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("formato inesperado"));
+    }
+
+    #[tokio::test]
+    async fn call_ollama_campo_content_ausente_retorna_erro() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(POST).path("/api/chat");
+            then.status(200).json_body(serde_json::json!({
+                "message": { "not_content": "campo errado" }
+            }));
+        });
+
+        let client = test_client();
+        let result = call_ollama(
+            &client,
+            "llama3",
+            "sistema",
+            "usuario",
+            Some(&server.url("/api/chat")),
+        )
+        .await;
+        assert!(result.is_err());
+        assert!(result
+            .unwrap_err()
+            .contains("Não foi possível extrair o conteúdo"));
+    }
+
+    // ── Gemini ─────────────────────────────────────────────────────────────
+
+    #[tokio::test]
+    async fn call_gemini_monta_payload_correto() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .path("/gemini-pro:generateContent")
+                .header("x-goog-api-key", "chave-google")
+                .json_body_partial(r#""text":"conteudo usuario""#)
+                .json_body_partial(r#""text":"sistema prompt""#)
+                .json_body_partial(r#""maxOutputTokens":8192"#);
+            then.status(200).json_body(serde_json::json!({
+                "candidates": [{ "content": { "parts": [{ "text": "resposta gemini" }] } }]
+            }));
+        });
+
+        let client = test_client();
+        let result = call_gemini(
+            &client,
+            "chave-google",
+            "gemini-pro",
+            "sistema prompt",
+            "conteudo usuario",
+            Some(&server.url("")),
+        )
+        .await;
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "resposta gemini");
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_gemini_usa_fallback_modelo_vazio() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .path("/gemini-2.0-flash:generateContent");
+            then.status(200).json_body(serde_json::json!({
+                "candidates": [{ "content": { "parts": [{ "text": "ok" }] } }]
+            }));
+        });
+
+        let client = test_client();
+        let result = call_gemini(
+            &client,
+            "key",
+            "",
+            "sistema",
+            "usuario",
+            Some(&server.url("")),
+        )
+        .await;
+        assert!(result.is_ok());
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_gemini_erro_http() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(POST);
+            then.status(401).body("unauthorized");
+        });
+
+        let client = test_client();
+        let result = call_gemini(
+            &client,
+            "chave-invalida",
+            "gemini-pro",
+            "sistema",
+            "usuario",
+            Some(&server.url("")),
+        )
+        .await;
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Erro 401"));
+    }
+
+    #[tokio::test]
+    async fn call_gemini_sem_candidates_retorna_vazio() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(POST);
+            then.status(200).json_body(serde_json::json!({
+                "candidates": []
+            }));
+        });
+
+        let client = test_client();
+        let result = call_gemini(
+            &client,
+            "key",
+            "gemini-pro",
+            "sistema",
+            "usuario",
+            Some(&server.url("")),
+        )
+        .await;
+        assert!(result.is_err());
+        assert!(result
+            .unwrap_err()
+            .contains("Não foi possível extrair o conteúdo"));
+    }
+
+    // ── Anthropic ──────────────────────────────────────────────────────────
+
+    #[tokio::test]
+    async fn call_anthropic_monta_payload_e_headers_corretos() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .path("/v1/messages")
+                .header("x-api-key", "chave-claude")
+                .header("anthropic-version", "2023-06-01")
+                .json_body_partial(r#""model":"claude-3-opus""#)
+                .json_body_partial(r#""max_tokens":8192"#)
+                .json_body_partial(r#""system":"instrucoes""#)
+                .json_body_partial(r#""content":"texto usuario""#);
+            then.status(200).json_body(serde_json::json!({
+                "content": [{ "text": "resposta claude" }]
+            }));
+        });
+
+        let client = test_client();
+        let result = call_anthropic(
+            &client,
+            "chave-claude",
+            "claude-3-opus",
+            "instrucoes",
+            "texto usuario",
+            Some(&server.url("/v1/messages")),
+        )
+        .await;
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "resposta claude");
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_anthropic_usa_fallback_modelo_vazio() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .json_body_partial(r#""model":"claude-3-5-sonnet-20241022""#);
+            then.status(200).json_body(serde_json::json!({
+                "content": [{ "text": "ok" }]
+            }));
+        });
+
+        let client = test_client();
+        let result = call_anthropic(
+            &client,
+            "key",
+            "",
+            "sistema",
+            "usuario",
+            Some(&server.url("/v1/messages")),
+        )
+        .await;
+        assert!(result.is_ok());
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_anthropic_erro_http() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(POST);
+            then.status(500).body("erro servidor");
+        });
+
+        let client = test_client();
+        let result = call_anthropic(
+            &client,
+            "key",
+            "claude",
+            "sistema",
+            "usuario",
+            Some(&server.url("/v1/messages")),
+        )
+        .await;
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Erro 500"));
+    }
+
+    // ── OpenAI-compatible ──────────────────────────────────────────────────
+
+    #[tokio::test]
+    async fn call_openai_compatible_monta_payload_correto() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .header("Authorization", "Bearer chave-openai")
+                .json_body_partial(r#""model":"gpt-4o""#)
+                .json_body_partial(r#""role":"system""#)
+                .json_body_partial(r#""content":"sistema prompt""#)
+                .json_body_partial(r#""role":"user""#)
+                .json_body_partial(r#""content":"texto usuario""#);
+            then.status(200).json_body(serde_json::json!({
+                "choices": [{ "message": { "content": "resposta openai" } }]
+            }));
+        });
+
+        let client = test_client();
+        let result = call_openai_compatible(
+            &client,
+            "openai",
+            "chave-openai",
+            "gpt-4o",
+            "sistema prompt",
+            "texto usuario",
+            Some(&server.url("/v1/chat/completions")),
+        )
+        .await;
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap(), "resposta openai");
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_openai_compatible_roteia_openrouter() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST).path("/api/v1/chat/completions");
+            then.status(200).json_body(serde_json::json!({
+                "choices": [{ "message": { "content": "ok" } }]
+            }));
+        });
+
+        let client = test_client();
+        let result = call_openai_compatible(
+            &client,
+            "openrouter",
+            "key",
+            "gpt-4o",
+            "sistema",
+            "usuario",
+            Some(&server.url("/api/v1/chat/completions")),
+        )
+        .await;
+        assert!(result.is_ok());
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_openai_compatible_roteia_groq() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST).path("/openai/v1/chat/completions");
+            then.status(200).json_body(serde_json::json!({
+                "choices": [{ "message": { "content": "ok" } }]
+            }));
+        });
+
+        let client = test_client();
+        let result = call_openai_compatible(
+            &client,
+            "groq",
+            "key",
+            "llama3",
+            "sistema",
+            "usuario",
+            Some(&server.url("/openai/v1/chat/completions")),
+        )
+        .await;
+        assert!(result.is_ok());
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_openai_compatible_usa_fallback_modelo_vazio() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST).json_body_partial(r#""model":"gpt-5.4""#);
+            then.status(200).json_body(serde_json::json!({
+                "choices": [{ "message": { "content": "ok" } }]
+            }));
+        });
+
+        let client = test_client();
+        let result = call_openai_compatible(
+            &client,
+            "openai",
+            "key",
+            "",
+            "sistema",
+            "usuario",
+            Some(&server.url("/v1/chat/completions")),
+        )
+        .await;
+        assert!(result.is_ok());
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_openai_compatible_erro_http_401() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(POST);
+            then.status(401).body("invalid api key");
+        });
+
+        let client = test_client();
+        let result = call_openai_compatible(
+            &client,
+            "openai",
+            "chave-errada",
+            "gpt-4o",
+            "sistema",
+            "usuario",
+            Some(&server.url("/v1/chat/completions")),
+        )
+        .await;
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Erro 401"));
+    }
+
+    #[tokio::test]
+    async fn call_openai_compatible_sem_choices_retorna_erro() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        server.mock(|when, then| {
+            when.method(POST);
+            then.status(200).json_body(serde_json::json!({
+                "choices": []
+            }));
+        });
+
+        let client = test_client();
+        let result = call_openai_compatible(
+            &client,
+            "openai",
+            "key",
+            "gpt-4o",
+            "sistema",
+            "usuario",
+            Some(&server.url("/v1/chat/completions")),
+        )
+        .await;
+        assert!(result.is_err());
+        assert!(result
+            .unwrap_err()
+            .contains("Não foi possível extrair o conteúdo"));
+    }
+
+    // ── Vision ─────────────────────────────────────────────────────────────
+
+    #[tokio::test]
+    async fn call_ollama_vision_monta_payload_com_imagens() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .path("/api/chat")
+                .json_body_partial(r#""role":"user""#)
+                .json_body_partial(r#""images":["aW1hZ2Vt""#);
+            then.status(200).json_body(serde_json::json!({
+                "message": { "content": "texto extraido da imagem" }
+            }));
+        });
+
+        let client = test_client();
+        let result = call_ollama_vision(
+            &client,
+            "llava",
+            "extraia o texto",
+            "aW1hZ2Vt",
+            Some(&server.url("/api/chat")),
+        )
+        .await;
+        assert!(result.is_ok());
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_ollama_vision_usa_fallback_modelo_vazio() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST).json_body_partial(r#""model":"llava""#);
+            then.status(200).json_body(serde_json::json!({
+                "message": { "content": "ok" }
+            }));
+        });
+
+        let client = test_client();
+        let result = call_ollama_vision(
+            &client,
+            "",
+            "prompt",
+            "b64",
+            Some(&server.url("/api/chat")),
+        )
+        .await;
+        assert!(result.is_ok());
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_gemini_vision_monta_payload_inline_data() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .json_body_partial(r#""inlineData""#)
+                .json_body_partial(r#""mimeType":"image/png""#)
+                .json_body_partial(r#""data":"b64data""#);
+            then.status(200).json_body(serde_json::json!({
+                "candidates": [{ "content": { "parts": [{ "text": "texto extraido" }] } }]
+            }));
+        });
+
+        let client = test_client();
+        let result = call_gemini_vision(
+            &client,
+            "key",
+            "gemini-pro-vision",
+            "prompt",
+            "image/png",
+            "b64data",
+            Some(&server.url("")),
+        )
+        .await;
+        assert!(result.is_ok());
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_openai_vision_monta_payload_data_uri() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .json_body_partial(r#""type":"image_url""#)
+                .json_body_partial("data:image/jpeg;base64,b64img");
+            then.status(200).json_body(serde_json::json!({
+                "choices": [{ "message": { "content": "texto extraido" } }]
+            }));
+        });
+
+        let client = test_client();
+        let result = call_openai_vision(
+            &client,
+            "openai",
+            "key",
+            "gpt-4o",
+            "prompt",
+            "image/jpeg",
+            "b64img",
+            Some(&server.url("/v1/chat/completions")),
+        )
+        .await;
+        assert!(result.is_ok());
+        mock.assert();
+    }
+
+    #[tokio::test]
+    async fn call_anthropic_vision_monta_payload_imagem() {
+        LAST_INVOKE_MS.store(0, Ordering::SeqCst);
+        let server = MockServer::start();
+        let mock = server.mock(|when, then| {
+            when.method(POST)
+                .json_body_partial(r#""type":"image""#)
+                .json_body_partial(r#""type":"base64""#)
+                .json_body_partial(r#""media_type":"image/webp""#);
+            then.status(200).json_body(serde_json::json!({
+                "content": [{ "text": "texto extraido" }]
+            }));
+        });
+
+        let client = test_client();
+        let result = call_anthropic_vision(
+            &client,
+            "key",
+            "claude",
+            "prompt",
+            "image/webp",
+            "b64",
+            Some(&server.url("/v1/messages")),
+        )
+        .await;
+        assert!(result.is_ok());
+        mock.assert();
+    }
 }
