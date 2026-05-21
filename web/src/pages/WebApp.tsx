@@ -39,6 +39,7 @@ import {
 import { useService } from "@/providers/useService";
 import { SUBJECTS, type HistoryItem } from "@pbl/shared/constants";
 import { buildPromptPayload } from "@pbl/shared/promptBuilder";
+import { wrapExamContentWithHeader, buildExamHtml } from "@pbl/shared/examTemplate";
 import {
   appReducer,
   createInitialState,
@@ -291,11 +292,58 @@ export default function WebApp() {
               }
               onExport={async (format) => {
                 try {
-                  await service.exportFile(
-                    state.result,
-                    format,
-                    `adaptacao.${format}`,
-                  );
+                  const forceExamHtml = format === "pdf" || (state.settings.outputFormat === "exam" && format === "html");
+                  let content: string;
+                  let mime = "text/plain";
+                  let ext = format;
+
+                  if (forceExamHtml) {
+                    const subjectLabel = SUBJECTS[state.subject] || state.subject;
+                    const personaName = state.selectedPersona?.meta?.display_name || "";
+                    const locale = state.settings.interfaceLanguage || "pt-BR";
+                    content = buildExamHtml(state.result, subjectLabel, personaName, locale, {
+                      adaptedActivity: tStandalone("exam.adaptedActivity", locale),
+                      nameField: tStandalone("exam.nameField", locale),
+                      teacherField: tStandalone("exam.teacherField", locale),
+                      classField: tStandalone("exam.classField", locale),
+                      dateField: tStandalone("exam.dateField", locale),
+                      footer: tStandalone("exam.footer", locale),
+                      htmlTitle: tStandalone("exam.htmlTitle", locale),
+                    });
+                    mime = "text/html";
+                    ext = "html";
+                  } else if (state.settings.outputFormat === "exam") {
+                    content = wrapExamContentWithHeader(state.result);
+                  } else {
+                    content = state.result;
+                  }
+
+                  if (format === "pdf") {
+                    const printWindow = window.open("", "_blank");
+                    if (!printWindow) {
+                      alert(tStandalone("export.popupBlocked", state.settings.interfaceLanguage || "pt-BR") || "Pop-up bloqueado. Permita pop-ups para imprimir o PDF.");
+                      return;
+                    }
+                    printWindow.document.write(content);
+                    printWindow.document.close();
+                    printWindow.focus();
+                    setTimeout(() => {
+                      printWindow.print();
+                      printWindow.close();
+                    }, 300);
+                  } else if (forceExamHtml) {
+                    const blob = new Blob([content], { type: mime });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `adaptacao-pbl.${ext}`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                  } else {
+                    await service.exportFile(content, format, `adaptacao.${format}`);
+                  }
                 } catch (err) {
                   console.error("[PBL] Export error:", err);
                 }
