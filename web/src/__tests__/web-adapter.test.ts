@@ -489,3 +489,64 @@ describe("loadPersonas", () => {
     expect(result).toEqual([]);
   });
 });
+
+// ─── Edge cases adicionais ──────────────────────────────────────────────────
+
+describe("WebAdapter - edge cases", () => {
+  it("invokeAI rejeita API key vazia com erro claro", async () => {
+    await expect(
+      adapter.invokeAI({
+        mode: "online" as const,
+        provider: "openai",
+        apiKey: "",
+        model: "gpt-5.4",
+        systemPrompt: "sys",
+        userContent: "user",
+      }),
+    ).rejects.toThrow(/API key/i);
+  });
+
+  it("addPersonaFromJson sobrescreve persona com ID duplicado", async () => {
+    const json = JSON.stringify({
+      meta: { id: "dup", display_name: "Original" },
+      character: { universe: "Test", role: "Tester" },
+      prompts: { system_prompt: "test" },
+    });
+
+    await adapter.addPersonaFromJson(json);
+    const json2 = JSON.stringify({
+      meta: { id: "dup", display_name: "Sobrescrita" },
+      character: { universe: "Test", role: "Tester" },
+      prompts: { system_prompt: "test" },
+    });
+    const result = await adapter.addPersonaFromJson(json2);
+
+    expect(result.meta.display_name).toBe("Sobrescrita");
+  });
+
+  it("loadPersonas usa cache quando dentro do TTL", async () => {
+    const personas = [{ meta: { id: "edge", display_name: "Edge" } }];
+    localStorage.setItem("pbl_personas_cache", JSON.stringify(personas));
+    const oneHourAgo = Date.now() - 1 * 60 * 60 * 1000;
+    localStorage.setItem("pbl_personas_cache_ts", String(oneHourAgo));
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const result = await adapter.loadPersonas();
+
+    expect(result).toHaveLength(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("exportFile com conteúdo unicode e caracteres especiais", async () => {
+    const capturedBlob: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      capturedBlob.push(blob as Blob);
+      return "blob:fake";
+    });
+
+    await adapter.exportFile("Ação: こんにちは e русский текст", "txt", "unicode.txt");
+    const text = await capturedBlob[0].text();
+    expect(text).toContain("こんにちは");
+    expect(text).toContain("русский");
+  });
+});
