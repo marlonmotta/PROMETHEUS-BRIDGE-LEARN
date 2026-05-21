@@ -32,6 +32,11 @@ import {
 import Icon from "@pbl/shared/components/Icon";
 import { toast } from "@pbl/shared/components/Toast";
 import { useI18n } from "@pbl/shared/i18n";
+import {
+  stripExamHeader,
+  buildExamHeaderText,
+  buildExamTemplateHtml,
+} from "@pbl/shared/examTemplate";
 
 // Configuração do parser de markdown
 marked.setOptions({ breaks: true, gfm: true });
@@ -116,240 +121,44 @@ export default memo(function ResultView({
   }
 
   /**
-   * Gera um documento HTML autocontido estilizado como prova escolar.
-   *
-   * O template inclui CSS inline completo para impressão perfeita:
-   * - Fonte serifada (Georgia), fundo branco, texto preto
-   * - Campos de cabeçalho: Nome, Professor, Turma, Data
-   * - Page breaks inteligentes (avoid em tabelas, blockquotes, code)
-   * - Emojis removidos automaticamente (inadequados para provas)
-   * - Sem dependências externas - arquivo 100% standalone
+   * Gera o HTML da prova formatada, removendo o cabeçalho gerado pela IA
+   * (para evitar duplicação) e aplicando o template oficial.
    */
   function buildExamTemplate(markdownContent: string): string {
-    // Remove emojis do conteúdo antes de parsear o Markdown
     const cleanContent = stripEmojis(markdownContent);
+    const stripped = stripExamHeader(cleanContent);
     let parsedHtml: string;
     try {
-      parsedHtml = marked.parse(cleanContent) as string;
+      parsedHtml = marked.parse(stripped) as string;
     } catch {
-      parsedHtml = `<pre>${cleanContent}</pre>`;
+      parsedHtml = `<pre>${stripped}</pre>`;
     }
     const sanitizedHtml = DOMPurify.sanitize(parsedHtml);
-
     const personaName = selectedPersona?.meta?.display_name || "Persona";
 
-    return `<!DOCTYPE html>
-<html lang="${locale}">
-<head>
-  <meta charset="UTF-8">
-  <title>${t("exam.htmlTitle", { persona: personaName })}</title>
-  <style>
-    @page {
-      size: A4;
-      margin: 20mm 18mm;
-    }
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-    body {
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: 12pt;
-      line-height: 1.7;
-      color: #111;
-      background: #fff;
-      max-width: 800px;
-      margin: 0 auto;
-      padding: 10px 20px;
-    }
-
-    /* -- Cabeçalho da prova -- */
-    .exam-header {
-      border-bottom: 2px solid #333;
-      padding-bottom: 12px;
-      margin-bottom: 24px;
-    }
-    .exam-title {
-      font-size: 14pt;
-      font-weight: bold;
-      text-align: center;
-      margin-bottom: 16px;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-    }
-    .exam-fields {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .exam-row {
-      display: flex;
-      gap: 16px;
-    }
-    .exam-field {
-      flex: 1;
-      font-size: 11pt;
-      border-bottom: 1px solid #999;
-      padding: 4px 0;
-      min-height: 28px;
-    }
-    .exam-field.full {
-      flex: none;
-      width: 100%;
-    }
-    .exam-field span {
-      font-weight: bold;
-      margin-right: 8px;
-    }
-
-    /* -- Conteúdo -- */
-    .exam-content {
-      margin-top: 20px;
-    }
-    h1, h2, h3, h4 {
-      font-weight: 700;
-      margin: 1em 0 0.4em;
-      line-height: 1.3;
-      page-break-after: avoid;
-    }
-    h1 {
-      font-size: 16pt;
-      border-bottom: 1px solid #ccc;
-      padding-bottom: 4pt;
-    }
-    h2 { font-size: 14pt; }
-    h3 { font-size: 12pt; }
-    p {
-      margin: 0.6em 0;
-      orphans: 3;
-      widows: 3;
-      text-align: justify;
-    }
-    ul, ol {
-      margin: 0.6em 0 0.6em 1.8em;
-      page-break-inside: avoid;
-    }
-    li {
-      margin: 0.4em 0;
-      line-height: 1.6;
-    }
-    blockquote {
-      border-left: 3px solid #555;
-      margin: 1em 0;
-      padding: 8pt 14pt;
-      background: #f5f5f5;
-      font-style: italic;
-      page-break-inside: avoid;
-    }
-    pre {
-      background: #f5f5f5;
-      border: 1px solid #ccc;
-      border-radius: 4px;
-      padding: 10pt;
-      font-size: 9pt;
-      font-family: "Courier New", monospace;
-      white-space: pre-wrap;
-      word-wrap: break-word;
-      page-break-inside: avoid;
-      margin: 0.8em 0;
-    }
-    code {
-      background: #eee;
-      border: 1px solid #ddd;
-      border-radius: 3px;
-      padding: 1px 4px;
-      font-size: 10pt;
-      font-family: "Courier New", monospace;
-    }
-    pre code {
-      background: none;
-      border: none;
-      padding: 0;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin: 1em 0;
-      page-break-inside: avoid;
-    }
-    th {
-      background: #eee;
-      border: 1px solid #aaa;
-      padding: 6pt 10pt;
-      text-align: left;
-      font-size: 10pt;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    td {
-      border: 1px solid #aaa;
-      padding: 6pt 10pt;
-      font-size: 11pt;
-    }
-    hr {
-      border: none;
-      border-top: 2px solid #333;
-      margin: 1.5em 0;
-    }
-    strong { font-weight: bold; }
-    em { font-style: italic; }
-    img { max-width: 100%; page-break-inside: avoid; }
-
-    /* -- Linha de resposta (para questões) -- */
-    .exam-content p + p {
-      margin-top: 0.8em;
-    }
-
-    /* -- Seções visuais (h2/h3 ganham separador) -- */
-    h2 {
-      border-top: 1px solid #aaa;
-      padding-top: 10pt;
-      margin-top: 1.5em;
-    }
-    h3 {
-      border-top: 1px dotted #ccc;
-      padding-top: 8pt;
-      margin-top: 1.2em;
-    }
-
-    /* -- Rodapé discreto -- */
-    .exam-footer {
-      margin-top: 40px;
-      padding-top: 8px;
-      border-top: 1px solid #ccc;
-      font-size: 8pt;
-      color: #999;
-      text-align: center;
-    }
-  </style>
-</head>
-<body>
-  <div class="exam-header">
-    <div class="exam-title">${subjectLabel ? subjectLabel + " - " : ""}${t("exam.adaptedActivity")}</div>
-    <div class="exam-fields">
-      <div class="exam-field full"><span>${t("exam.nameField")}</span></div>
-      <div class="exam-field full"><span>${t("exam.teacherField")}</span></div>
-      <div class="exam-row">
-        <div class="exam-field"><span>${t("exam.classField")}</span></div>
-        <div class="exam-field"><span>${t("exam.dateField")}</span>____/____/________</div>
-      </div>
-    </div>
-  </div>
-  <div class="exam-content">
-    ${sanitizedHtml}
-  </div>
-  <div class="exam-footer">
-    ${t("exam.footer")}
-  </div>
-</body>
-</html>`;
+    return buildExamTemplateHtml(
+      subjectLabel,
+      sanitizedHtml,
+      personaName,
+      locale,
+      {
+        adaptedActivity: t("exam.adaptedActivity"),
+        nameField: t("exam.nameField"),
+        teacherField: t("exam.teacherField"),
+        classField: t("exam.classField"),
+        dateField: t("exam.dateField"),
+        footer: t("exam.footer"),
+        htmlTitle: t("exam.htmlTitle", { persona: personaName }),
+      },
+    );
   }
 
   /**
    * Exporta o resultado para download via browser.
    * Usa Blob + anchor download (sem dependência de backend).
    */
+  const isExamFormat = settings.outputFormat === "exam";
+
   async function exportAs(format: string) {
     const text = result || fullPrompt;
     if (!text) return;
@@ -359,14 +168,23 @@ export default memo(function ResultView({
       let mime = "text/plain";
       let ext = format;
 
-      if (format === "pdf") {
+      if (isExamFormat && (format === "pdf" || format === "html")) {
         content = buildExamTemplate(text);
         mime = "text/html";
         ext = "html";
-        toast(
-          t("result.pdfHint"),
-          "info",
-        );
+        if (format === "pdf") {
+          toast(t("result.pdfHint"), "info");
+        }
+      } else if (isExamFormat && (format === "txt" || format === "md")) {
+        content = buildExamHeaderText() + text;
+        mime = format === "md" ? "text/markdown" : "text/plain";
+      } else if (format === "pdf") {
+        // PDF sempre usa template de prova com cabecalho (Nome, Professor, Turma, Data)
+        // independente do outputFormat, pois PDF e usado para imprimir material de aula
+        content = buildExamTemplate(text);
+        mime = "text/html";
+        ext = "html";
+        toast(t("result.pdfHint"), "info");
       } else if (format === "html") {
         let parsedHtml: string;
         try {
