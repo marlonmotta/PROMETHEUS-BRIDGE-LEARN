@@ -111,43 +111,43 @@
 
 | # | Persona | Universo | Status |
 |---|---------|----------|--------|
-| 71 | Master Chief | Halo | ⬜ |
+| 71 | Master Chief | Halo | ✅ |
 | 72 | Kratos | God of War | ✅ |
 | 73 | Geralt de Rívia | The Witcher | ✅ |
-| 74 | Arthur Morgan | Red Dead Redemption 2 | ⬜ |
-| 75 | Joel | The Last of Us | ⬜ |
-| 76 | Ellie | The Last of Us | ⬜ |
-| 77 | Aloy | Horizon | ⬜ |
+| 74 | Arthur Morgan | Red Dead Redemption 2 | ✅ |
+| 75 | Joel | The Last of Us | ✅ |
+| 76 | Ellie | The Last of Us | ✅ |
+| 77 | Aloy | Horizon | ✅ |
 | 78 | Link | Zelda | ✅ |
-| 79 | Cloud Strife | Final Fantasy VII | ⬜ |
-| 80 | Solid Snake | Metal Gear | ⬜ |
+| 79 | Cloud Strife | Final Fantasy VII | ✅ |
+| 80 | Solid Snake | Metal Gear | ✅ |
 | 81 | Ezio Auditore | Assassin's Creed | ✅ |
-| 82 | Commander Shepard | Mass Effect | ⬜ |
-| 83 | Garrus Vakarian | Mass Effect | ⬜ |
-| 84 | 2B | NieR: Automata | ⬜ |
-| 85 | V | Cyberpunk 2077 | ⬜ |
-| 86 | Johnny Silverhand | Cyberpunk 2077 | ⬜ |
-| 87 | Doom Slayer | DOOM | ⬜ |
-| 88 | Gordon Freeman | Half-Life | ⬜ |
-| 89 | GLaDOS | Portal | ⬜ |
-| 90 | Chell | Portal | ⬜ |
-| 91 | Samus Aran | Metroid | ⬜ |
-| 92 | Dante | Devil May Cry | ⬜ |
+| 82 | Commander Shepard | Mass Effect | ✅ |
+| 83 | Garrus Vakarian | Mass Effect | ✅ |
+| 84 | 2B | NieR: Automata | ✅ |
+| 85 | V | Cyberpunk 2077 | ✅ |
+| 86 | Johnny Silverhand | Cyberpunk 2077 | ✅ |
+| 87 | Doom Slayer | DOOM | ✅ |
+| 88 | Gordon Freeman | Half-Life | ✅ |
+| 89 | GLaDOS | Portal | ✅ |
+| 90 | Chell | Portal | ✅ |
+| 91 | Samus Aran | Metroid | ✅ |
+| 92 | Dante | Devil May Cry | ✅ |
 | 93 | Leon Kennedy | Resident Evil | ✅ |
-| 94 | Nathan Drake | Uncharted | ⬜ |
+| 94 | Nathan Drake | Uncharted | ✅ |
 | 95 | Lara Croft | Tomb Raider | ✅ |
-| 96 | Marcus Fenix | Gears of War | ⬜ |
-| 97 | Master Yi | League of Legends | ⬜ |
+| 96 | Marcus Fenix | Gears of War | ✅ |
+| 97 | Master Yi | League of Legends | ✅ |
 | 98 | Jinx | League of Legends | ✅ |
-| 99 | Thresh | League of Legends | ⬜ |
-| 100 | Yasuo | League of Legends | ⬜ |
-| 101 | Sekiro | Sekiro | ⬜ |
-| 102 | O Sem-Morte | Dark Souls | ⬜ |
-| 103 | Artorias | Dark Souls | ⬜ |
-| 104 | Solaire de Astora | Dark Souls | ⬜ |
-| 105 | Sam Fisher | Splinter Cell | ⬜ |
-| 106 | Agent 47 | Hitman | ⬜ |
-| 107 | Max Payne | Max Payne | ⬜ |
+| 99 | Thresh | League of Legends | ✅ |
+| 100 | Yasuo | League of Legends | ✅ |
+| 101 | Sekiro | Sekiro | ✅ |
+| 102 | O Sem-Morte | Dark Souls | ✅ |
+| 103 | Artorias | Dark Souls | ✅ |
+| 104 | Solaire de Astora | Dark Souls | ✅ |
+| 105 | Sam Fisher | Splinter Cell | ✅ |
+| 106 | Agent 47 | Hitman | ✅ |
+| 107 | Max Payne | Max Payne | ✅ |
 | 108 | Steve | Minecraft | ✅ |
 | 109-a | Thrall | World of Warcraft | ✅ |
 | 109-b | Vol'jin | World of Warcraft | ✅ |
@@ -196,55 +196,55 @@
 
 | # | Persona | Universo | Status |
 |---|---------|----------|--------|
-| 109 | John Wick | John Wick | ⬜ |
-| 110 | Neo | Matrix | ⬜ |
-| 111 | Morpheus | Matrix | ⬜ ⭐ |
-| 112 | Trinity | Matrix | ⬜ |
-| 113 | Tony Montana | Scarface | ⬜ |
-| 114 | Walter White | Breaking Bad | ⬜ |
-| 115 | Jesse Pinkman | Breaking Bad | ⬜ |
-| 116 | Tyrion Lannister | Game of Thrones | ⬜ ⭐ |
-| 117 | Jon Snow | Game of Thrones | ⬜ |
-| 118 | Daenerys Targaryen | Game of Thrones | ⬜ |
-| 119 | Sherlock Holmes | Sherlock Holmes | ⬜ ⭐ |
-| 120 | Hannibal Lecter | Hannibal | ⬜ |
-| 121 | Jack Sparrow | Piratas do Caribe | ⬜ |
-| 122 | Indiana Jones | Indiana Jones | ⬜ |
-| 123 | Ethan Hunt | Mission Impossible | ⬜ |
-| 124 | Jason Bourne | Bourne | ⬜ |
-| 125 | James Bond / 007 | 007 | ⬜ |
-| 126 | Han Solo | Star Wars | ⬜ |
-| 127 | Luke Skywalker | Star Wars | ⬜ |
-| 128 | Darth Vader | Star Wars | ⬜ |
-| 129 | Yoda | Star Wars | ⬜ ⭐ |
-| 130 | The Mandalorian | Star Wars | ⬜ |
-| 131 | Ellen Ripley | Alien | ⬜ |
-| 132 | The Terminator / O Exterminador | Terminator | ⬜ |
-| 133 | RoboCop | RoboCop | ⬜ |
-| 134 | Tony Soprano | Sopranos | ⬜ |
-| 135 | Don Corleone | O Poderoso Chefão | ⬜ |
-| 136 | Patrick Bateman | American Psycho | ⬜ |
-| 137 | Dexter Morgan | Dexter | ⬜ |
-| 138 | Frank Underwood | House of Cards | ⬜ |
-| 139 | Gregory House | House M.D. | ⬜ |
-| 140 | Sheldon Cooper | Big Bang Theory | ⬜ |
-| 141 | MacGyver | MacGyver | ⬜ |
-| 142 | Jack Bauer | 24 Horas | ⬜ |
-| 143 | Mulder | Arquivo X | ⬜ |
-| 144 | Scully | Arquivo X | ⬜ |
-| 145 | Rick Sanchez | Rick and Morty | ⬜ |
-| 146 | BoJack Horseman | BoJack Horseman | ⬜ |
-| 147 | The Doctor / O Doutor | Doctor Who | ⬜ |
-| 148 | Gandalf | O Senhor dos Anéis | ⬜ ⭐ |
-| 149 | Aragorn | O Senhor dos Anéis | ⬜ |
-| 150 | Legolas | O Senhor dos Anéis | ⬜ |
-| 151 | Frodo | O Senhor dos Anéis | ⬜ |
-| 152 | Samwise / Sam | O Senhor dos Anéis | ⬜ |
-| 153 | Mr. Miyagi | Karate Kid | ⬜ ⭐ |
-| 154 | Homer Simpson | Os Simpsons | ⬜ |
-| 155 | Bart Simpson | Os Simpsons | ⬜ |
-| 156 | Fry | Futurama | ⬜ |
-| 157 | Bender | Futurama | ⬜ |
+| 109 | John Wick | John Wick | ✅ |
+| 110 | Neo | Matrix | ✅ |
+| 111 | Morpheus | Matrix | ✅ |
+| 112 | Trinity | Matrix | ✅ |
+| 113 | Tony Montana | Scarface | ✅ |
+| 114 | Walter White | Breaking Bad | ✅ |
+| 115 | Jesse Pinkman | Breaking Bad | ✅ |
+| 116 | Tyrion Lannister | Game of Thrones | ✅ |
+| 117 | Jon Snow | Game of Thrones | ✅ |
+| 118 | Daenerys Targaryen | Game of Thrones | ✅ |
+| 119 | Sherlock Holmes | Sherlock Holmes | ✅ |
+| 120 | Hannibal Lecter | Hannibal | ✅ |
+| 121 | Jack Sparrow | Piratas do Caribe | ✅ |
+| 122 | Indiana Jones | Indiana Jones | ✅ |
+| 123 | Ethan Hunt | Mission Impossible | ✅ |
+| 124 | Jason Bourne | Bourne | ✅ |
+| 125 | James Bond / 007 | 007 | ✅ |
+| 126 | Han Solo | Star Wars | ✅ |
+| 127 | Luke Skywalker | Star Wars | ✅ |
+| 128 | Darth Vader | Star Wars | ✅ |
+| 129 | Yoda | Star Wars | ✅ |
+| 130 | The Mandalorian | Star Wars | ✅ |
+| 131 | Ellen Ripley | Alien | ✅ |
+| 132 | The Terminator / O Exterminador | Terminator | ✅ |
+| 133 | RoboCop | RoboCop | ✅ |
+| 134 | Tony Soprano | Sopranos | ✅ |
+| 135 | Don Corleone | O Poderoso Chefão | ✅ |
+| 136 | Patrick Bateman | American Psycho | ✅ |
+| 137 | Dexter Morgan | Dexter | ✅ |
+| 138 | Frank Underwood | House of Cards | ✅ |
+| 139 | Gregory House | House M.D. | ✅ |
+| 140 | Sheldon Cooper | Big Bang Theory | ✅ |
+| 141 | MacGyver | MacGyver | ✅ |
+| 142 | Jack Bauer | 24 Horas | ✅ |
+| 143 | Mulder | Arquivo X | ✅ |
+| 144 | Scully | Arquivo X | ✅ |
+| 145 | Rick Sanchez | Rick and Morty | ✅ |
+| 146 | BoJack Horseman | BoJack Horseman | ✅ |
+| 147 | The Doctor / O Doutor | Doctor Who | ✅ |
+| 148 | Gandalf | O Senhor dos Anéis | ✅ |
+| 149 | Aragorn | O Senhor dos Anéis | ✅ |
+| 150 | Legolas | O Senhor dos Anéis | ✅ |
+| 151 | Frodo | O Senhor dos Anéis | ✅ |
+| 152 | Samwise / Sam | O Senhor dos Anéis | ✅ |
+| 153 | Mr. Miyagi | Karate Kid | ✅ |
+| 154 | Homer Simpson | Os Simpsons | ✅ |
+| 155 | Bart Simpson | Os Simpsons | ✅ |
+| 156 | Fry | Futurama | ✅ |
+| 157 | Bender | Futurama | ✅ |
 
 ---
 
@@ -325,18 +325,19 @@
 |-----------|-----------|
 | HQ / Marvel | 20 |
 | HQ / DC | 18 |
-| Manga / Anime | 36 |
-| Games | 40 |
-| Cinema & Séries | 48 |
-| Famosos Reais | 21 |
-| Extras Games & Nerd | 16 |
-| Lote 5 (adições) | 11 |
+| Manga / Anime | 32 |
+| Games | 49 |
+| Cinema & Séries | 49 |
+| Famosos Reais | 20 |
+| Extras Games & Nerd | 23 |
+| Lote 5 — Manga/Anime adições | 4 |
+| Lote 5 — Famosos Reais adições | 1 |
 | Lote 6 — K-Pop Warriors | 3 |
 | Lote 6 — Diário de Pilar | 3 |
 | Lote 6 — Roblox | 2 |
-| **Total** | **229** |
-| **Já criadas** | **140** |
-| **Pendentes** | **78** |
+| **Total** | **224** |
+| **Já criadas** | **224** |
+| **Pendentes** | **0** |
 
 ---
 
