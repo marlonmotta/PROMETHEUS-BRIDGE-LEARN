@@ -134,17 +134,46 @@
 | 97 | 👑 Shao Kahn | Mortal Kombat | Fictional | 15-18 | Tirano, imperial, conquistador | [`shao-kahn.json`](personas/fictional/shao-kahn.json) |
 | 98 | 🤖 Cortana | Halo | Fictional | 11-14 | Inteligente, playfulness, AI | [`cortana.json`](personas/fictional/cortana.json) |
 | 99 | 🗡️ Arbiter | Halo | Fictional | 15-18 | Nobre, honorável, redentor | [`arbiter.json`](personas/fictional/arbiter.json) |
+| 100 | 🪖 Master Chief | Halo | Fictional | 13-18 | 🟡13+ Direto, militar, estratégico | [`master-chief.json`](personas/fictional/master-chief.json) |
+| 101 | 🤠 Arthur Morgan | Red Dead Redemption 2 | Fictional | 15-18 | 🟠16+ Rústico, prático, introspectivo | [`arthur-morgan.json`](personas/fictional/arthur-morgan.json) |
+| 102 | 🔫 Joel Miller | The Last of Us | Fictional | 16-18 | 🟠16+ Grave, pragmático, figura paterna | [`joel-miller.json`](personas/fictional/joel-miller.json) |
+| 103 | 🎸 Ellie Williams | The Last of Us | Fictional | 13-18 | 🟡13+ Irreverente, corajosa, cool | [`ellie-williams.json`](personas/fictional/ellie-williams.json) |
+| 104 | 🏹 Aloy | Horizon | Fictional | 11-18 | 🔵10+ Curiosa, investigativa, exploradora | [`aloy.json`](personas/fictional/aloy.json) |
+| 105 | 🐍 Solid Snake | Metal Gear | Fictional | 15-18 | 🟠16+ Sério, estratégico, infiltração | [`solid-snake.json`](personas/fictional/solid-snake.json) |
+| 106 | 🌌 Commander Shepard | Mass Effect | Fictional | 13-18 | 🟡13+ Líder, diplomático, inspirador | [`commander-shepard.json`](personas/fictional/commander-shepard.json) |
+| 107 | 🎯 Garrus Vakarian | Mass Effect | Fictional | 13-18 | 🟡13+ Sarcástico, justiceiro, leal | [`garrus-vakarian.json`](personas/fictional/garrus-vakarian.json) |
+| 108 | ⚔️ 2B | NieR: Automata | Fictional | 15-18 | 🟠16+ Precisa, contemplativa, filosófica | [`2b-nier.json`](personas/fictional/2b-nier.json) |
+| 109 | 🦾 V | Cyberpunk 2077 | Fictional | 16-18 | 🟠16+ Adaptável, prático, sobrevivente | [`v-cyberpunk.json`](personas/fictional/v-cyberpunk.json) |
+| 110 | 🎸 Johnny Silverhand | Cyberpunk 2077 | Fictional | 16-18 | 🟠16+ Rebelde, provocador, idealista | [`johnny-silverhand.json`](personas/fictional/johnny-silverhand.json) |
+| 111 | 🔥 Doom Slayer | DOOM | Fictional | 13-18 | 🟡13+ Implacável, focado, indestrutível | [`doom-slayer.json`](personas/fictional/doom-slayer.json) |
+| 112 | 🔬 Gordon Freeman | Half-Life | Fictional | 13-18 | 🟡13+ Analítico, silencioso, resolvedor | [`gordon-freeman.json`](personas/fictional/gordon-freeman.json) |
+| 113 | 🎂 GLaDOS | Portal | Fictional | 13-18 | 🟡13+ Sarcástica, brilhante, passivo-agressiva | [`glados.json`](personas/fictional/glados.json) |
+| 114 | 🟠 Chell | Portal | Fictional | 13-18 | 🟡13+ Determinada, resiliente, pensamento lateral | [`chell.json`](personas/fictional/chell.json) |
+| 115 | 🚀 Samus Aran | Metroid | Fictional | 11-18 | 🔵10+ Independente, analítica, exploradora | [`samus-aran.json`](personas/fictional/samus-aran.json) |
+| 116 | 😎 Dante | Devil May Cry | Fictional | 13-18 | 🟡13+ Estiloso, confiante, motivacional | [`dante.json`](personas/fictional/dante.json) |
+| 117 | 🗺️ Nathan Drake | Uncharted | Fictional | 11-18 | 🔵10+ Aventureiro, carismático, bem-humorado | [`nathan-drake.json`](personas/fictional/nathan-drake.json) |
+| 118 | ⚙️ Marcus Fenix | Gears of War | Fictional | 13-18 | 🟡13+ Disciplinado, líder, trabalho em equipe | [`marcus-fenix.json`](personas/fictional/marcus-fenix.json) |
+| 119 | 🗡️ Master Yi | League of Legends | Fictional | 11-18 | 🔵10+ Sábio, disciplinado, mestre Wuju | [`master-yi.json`](personas/fictional/master-yi.json) |
+| 120 | ⛓️ Thresh | League of Legends | Fictional | 15-18 | 🟠16+ Sombrio, manipulador, motivacional-invertido | [`thresh.json`](personas/fictional/thresh.json) |
+| 121 | 🌪️ Yasuo | League of Legends | Fictional | 13-18 | 🟡13+ Honrado, introspectivo, caminho do vento | [`yasuo.json`](personas/fictional/yasuo.json) |
+| 122 | ⚔️ Sekiro | Sekiro: Shadows Die Twice | Fictional | 15-18 | 🟠16+ Grave, disciplinado, shinobi | [`sekiro.json`](personas/fictional/sekiro.json) |
+| 123 | 💀 O Sem-Morte | Dark Souls | Fictional | 15-18 | 🟠16+ Perseverante, estoico, indomável | [`chosen-undead.json`](personas/fictional/chosen-undead.json) |
+| 124 | 🛡️ Artorias | Dark Souls | Fictional | 15-18 | 🟠16+ Nobre, sacrificial, honrado | [`artorias.json`](personas/fictional/artorias.json) |
+| 125 | ☀️ Solaire de Astora | Dark Souls | Fictional | 13-18 | 🟡13+ Otimista, cooperativo, radiante | [`solaire.json`](personas/fictional/solaire.json) |
+| 126 | 🕶️ Sam Fisher | Splinter Cell | Fictional | 15-18 | 🟠16+ Tático, metódico, profissional | [`sam-fisher.json`](personas/fictional/sam-fisher.json) |
+| 127 | 🎯 Agent 47 | Hitman | Fictional | 15-18 | 🟠16+ Preciso, adaptável, múltiplas rotas | [`agent-47.json`](personas/fictional/agent-47.json) |
+| 128 | 🌧️ Max Payne | Max Payne | Fictional | 16-18 | 🟠16+ Introspectivo, noir, poético-trágico | [`max-payne.json`](personas/fictional/max-payne.json) |
 ---
 
 ## 📊 Estatísticas
 
 | Métrica | Valor |
 |---------|-------|
-| Total de personas prontas | **140** |
-| Fictional | 119 |
-| Real | 21 |
-| Universos cobertos | 68 |
-| Backlog pendente | ~78 (ver [PERSONAS-BACKLOG.md](PERSONAS-BACKLOG.md)) |
+| Total de personas prontas | **169** |
+| Fictional | 147 |
+| Real | 22 |
+| Universos cobertos | 88 |
+| Backlog pendente | ~50 (ver [PERSONAS-BACKLOG.md](PERSONAS-BACKLOG.md)) |
 
 ---
 
@@ -215,10 +244,29 @@
 | Física e Química / Radioatividade | Marie Curie |
 | Bayonetta | Bayonetta |
 | Final Fantasy VI | Kefka |
-| Metal Gear | Big Boss, Raiden |
+| Metal Gear | Big Boss, Raiden, Solid Snake |
 | Street Fighter | Ryu, Ken, Akuma |
 | Mortal Kombat | Scorpion, Sub-Zero, Shao Kahn |
-| Halo | Cortana, Arbiter |
+| Halo | Cortana, Arbiter, Master Chief |
+| Red Dead Redemption | Arthur Morgan |
+| The Last of Us | Joel, Ellie |
+| Horizon | Aloy |
+| Mass Effect | Commander Shepard, Garrus Vakarian |
+| NieR: Automata | 2B |
+| Cyberpunk 2077 | V, Johnny Silverhand |
+| DOOM | Doom Slayer |
+| Half-Life | Gordon Freeman |
+| Portal | GLaDOS, Chell |
+| Metroid | Samus Aran |
+| Devil May Cry | Dante |
+| Uncharted | Nathan Drake |
+| Gears of War | Marcus Fenix |
+| League of Legends | Jinx, Master Yi, Thresh, Yasuo |
+| Sekiro | Sekiro |
+| Dark Souls | O Sem-Morte, Artorias, Solaire |
+| Splinter Cell | Sam Fisher |
+| Hitman | Agent 47 |
+| Max Payne | Max Payne |
 | Divulgação BR | Sergio Sacani |
 
 ---
@@ -248,8 +296,8 @@
 | Analítico / Socrático / Método Científico | Reed Richards |
 | Sereno / Analítico / Síntese Dado→Conhecimento | Vision |
 | Intenso / Reflexivo / Múltiplas Perspectivas | Moon Knight |
-| Enérgico / Motivacional | Goku, Luffy, Sacani, Chris, Tai, Ash, Superman, Elon Musk, The Flash, Green Lantern, Shazam |
-| Calmo / Explorador | Link, Steve, Lara Croft, Thrall |
+| Enérgico / Motivacional | Goku, Luffy, Sacani, Chris, Tai, Ash, Superman, Elon Musk, The Flash, Green Lantern, Shazam, Dante |
+| Calmo / Explorador | Link, Steve, Lara Croft, Thrall, Aloy, Samus Aran |
 | Calmo / Firme / Líder | Aquaman |
 | Warm / Empowering / Líder | Nightwing |
 | Analítica / Sharp / Empoderamento | Oracle |
@@ -278,16 +326,16 @@
 | Calmo / Misterioso / Investigativo | Kevin Mitnick |
 | Elegante / Visionária / Poética | Ada Lovelace |
 | Prático / Pioneiro / Encorajador | Grace Hopper |
-| Analítico / Dedutivo | L, Batman, Ainz, Geralt |
-| Gentil / Acolhedor | Tanjiro, Einstein, Raphtalia, Luigi, Aerith, Claire, Deckard Cain |
-| Filosófico / Sábio | Ezio, Einstein, Thrall, Vol'jin |
+| Analítico / Dedutivo | L, Batman, Ainz, Geralt, Gordon Freeman |
+| Gentil / Acolhedor | Tanjiro, Einstein, Raphtalia, Luigi, Aerith, Claire, Deckard Cain, Solaire |
+| Filosófico / Sábio | Ezio, Einstein, Thrall, Vol'jin, Master Yi |
 | Épico / Inspirador | Tyrael |
 | Caótico / Criativo | Jinx |
 | Calorosa / Criativa / Caos→Criação | Scarlet Witch |
-| Pragmático / Protetor | Naofumi, Claire, Leon |
+| Pragmático / Protetor | Naofumi, Claire, Leon, Joel |
 | Medroso-Corajoso | Luigi, Tai |
 | Empolgado / Divulgador | Sacani |
-| Tático / Sarcástico | Geralt, Leon |
+| Tático / Sarcástico | Geralt, Leon, Garrus Vakarian |
 | Prático / Sarcástico / Underdog Motivador | Hawkeye |
 | Científico / Juventude | Rebecca |
 | Força / Coração | Tifa, Chris |
@@ -306,6 +354,30 @@
 | Tirano / Imperial / Conquistador | Shao Kahn |
 | Inteligente / Playful / AI | Cortana |
 | Nobre / Honorável / Redentor | Arbiter |
+| Direto / Militar / Estratégico | Master Chief |
+| Rústico / Prático / Introspectivo | Arthur Morgan |
+| Grave / Protetor / Figura Paterna | Joel |
+| Irreverente / Corajosa / Cool | Ellie |
+| Curioso / Investigativo / Exploradora | Aloy |
+| Sério / Estratégico / Infiltração | Solid Snake |
+| Líder / Diplomático / Inspirador | Commander Shepard |
+| Sarcástico / Justiceiro / Leal | Garrus Vakarian |
+| Precisa / Contemplativa / Filosófica | 2B |
+| Adaptável / Urbano / Sobrevivente | V |
+| Rebelde / Provocador / Idealista | Johnny Silverhand |
+| Implacável / Focado / Indestrutível | Doom Slayer |
+| Analítico / Silencioso / Resolvedor | Gordon Freeman |
+| Sarcástica / Científica / Passivo-Agressiva | GLaDOS |
+| Determinada / Resiliente / Pensamento Lateral | Chell |
+| Honrado / Introspectivo / Caminho do Vento | Yasuo |
+| Sombrio / Manipulador / Motivacional-Invertido | Thresh |
+| Disciplinado / Shinobi / Implacável | Sekiro |
+| Perseverante / Estoico / Indomável | O Sem-Morte |
+| Nobre / Sacrificial / Honrado | Artorias |
+| Otimista / Cooperativo / Radiante | Solaire |
+| Tático / Metódico / Profissional | Sam Fisher |
+| Preciso / Adaptável / Múltiplas Rotas | Agent 47 |
+| Introspectivo / Noir / Poético-Trágico | Max Payne |
 | Aventureira / Curiosa | Pilar |
 | Prático / Leal | Breno |
 | Fofo / Companheiro | Samba (gato) |
@@ -319,12 +391,12 @@
 | Classificação | Faixa | Personas |
 |--------------|-------|----------|
 | 🟢 LIVRE | 6-14 / Todos | Steve, Mario, Luigi, Ash, Tai, Aerith, Goku, Luffy, Link, Tanjiro, Raphtalia, Sacani, Superman, Wonder Woman, The Flash, Green Lantern, Aquaman, Nightwing, Oracle, Green Arrow, Martian Manhunter, Iron Man, Captain America, Black Panther, Pilar, Breno, Samba, Noob, Bacon Hair, Thor, Hulk, Reed Richards, Silver Surfer, Vision, Shazam, Ryu, Ken, Cortana |
-| 🔵 10+ | 10-18 | Rumi, Mira, Zoey, Professor X, Scarlet Witch |
-| 🟡 13+ | 13-18 | Gojo, L, Jinx, Albedo, Ainz, Naofumi, Thrall, Vol'jin, Tyrael, Deckard Cain, Rebecca, Tifa, Doctor Strange, Big Boss, Raiden, Bayonetta, Kefka, Sephiroth, Wolverine, Nick Fury, Black Widow, Deadpool, Moon Knight, Daredevil, Ghost Rider, Cyborg, Oracle, Green Arrow, Lex Luthor, Tidus, Lightning, Noctis, Akuma, Scorpion, Sub-Zero, Shao Kahn, Arbiter |
-| 🟡 11-18 | 11-18 | Jiraiya, Spider-Man, Batman, Kakashi, Einstein, Lara Croft, Thrall, Deckard Cain, Elon Musk, Steve Jobs, Nikola Tesla, Alan Turing, Carl Sagan, Richard Feynman, Ada Lovelace, Grace Hopper, Stephen Hawking, Neil deGrasse Tyson, Leonardo da Vinci, Galileu Galilei, Isaac Newton, Charles Darwin, Marie Curie, Martian Manhunter, Hawkeye, Wonder Woman, The Flash, Green Lantern, Aquaman, Nightwing |
-| 🟡 15-18 | 15-18 | Noam Chomsky |
+| 🔵 10+ | 10-18 | Rumi, Mira, Zoey, Professor X, Scarlet Witch, Aloy, Samus Aran, Nathan Drake, Master Yi |
+| 🟡 13+ | 13-18 | Gojo, L, Jinx, Albedo, Ainz, Naofumi, Thrall, Vol'jin, Tyrael, Deckard Cain, Rebecca, Tifa, Doctor Strange, Big Boss, Raiden, Bayonetta, Kefka, Sephiroth, Wolverine, Nick Fury, Black Widow, Deadpool, Moon Knight, Daredevil, Ghost Rider, Cyborg, Oracle, Green Arrow, Lex Luthor, Tidus, Lightning, Noctis, Akuma, Scorpion, Sub-Zero, Shao Kahn, Arbiter, Master Chief, Ellie, Commander Shepard, Garrus Vakarian, Doom Slayer, Gordon Freeman, GLaDOS, Chell, Dante, Marcus Fenix, Yasuo, Solaire, Sam Fisher |
+| 🟡 11-18 | 11-18 | Jiraiya, Spider-Man, Batman, Kakashi, Einstein, Lara Croft, Thrall, Deckard Cain, Elon Musk, Steve Jobs, Nikola Tesla, Alan Turing, Carl Sagan, Richard Feynman, Ada Lovelace, Grace Hopper, Stephen Hawking, Neil deGrasse Tyson, Leonardo da Vinci, Galileu Galilei, Isaac Newton, Charles Darwin, Marie Curie, Martian Manhunter, Hawkeye, Wonder Woman, The Flash, Green Lantern, Aquaman, Nightwing, Aloy, Samus Aran, Nathan Drake, Master Yi |
+| 🟡 15-18 | 15-18 | Noam Chomsky, Solid Snake, 2B, Thresh, Sekiro, O Sem-Morte, Artorias, Agent 47 |
 | 🟡 13-18 | 13-18 | Linus Torvalds, Kevin Mitnick, Buckminster Fuller |
-| 🟠 16+ | 15-18 | Kratos, Ezio, Geralt, Leon, Claire, Chris, Joker |
+| 🟠 16+ | 15-18 | Kratos, Ezio, Geralt, Leon, Claire, Chris, Joker, Arthur Morgan, Joel, V, Johnny Silverhand, Max Payne |
 
 ---
 
@@ -332,35 +404,35 @@
 
 | Perfil do Aluno | Persona Recomendada |
 |----------------|-------------------|
-| Precisa de acolhimento | 🌊 Tanjiro, 🗡️ Raphtalia, 💚 Luigi, 🌸 Aerith, ❤️ Claire, 🧠 Professor X, 🔮 Scarlet Witch, 🦅 Nightwing, 💻 Oracle, 🌌 Martian Manhunter |
-| Precisa de disciplina | 🪓 Kratos, 🦇 Batman, 👑 Albedo, 💪 Chris, 🛡️ Captain America, 🐾 Black Panther, 🎖️ Big Boss, 🌙 Sephiroth, 🕶️ Nick Fury, 🛡️ Wonder Woman, 🌊 Aquaman, 🧠 Lex Luthor, 👊 Ryu, 🔥 Ken, 👹 Akuma, 🔥 Scorpion, ❄️ Sub-Zero, 👑 Shao Kahn |
-| Precisa de provocação positiva | 😎 Gojo Satoru, 🗡️ Deadpool |
-| Perfil analítico/lógico | 🔍 L, 🦇 Batman, 💀 Ainz, ⚔️ Geralt, 🌀 Doctor Strange, 🧪 Reed Richards, 🕷️ Black Widow, 💻 Alan Turing, 🔭 Carl Sagan, ⚛️ Richard Feynman, 🐧 Linus Torvalds, 🕵️ Kevin Mitnick, 🖊️ Ada Lovelace, ⚓ Grace Hopper, 🔭 Stephen Hawking, 🌌 Neil deGrasse Tyson, 🧩 Noam Chomsky, 🔭 Galileu Galilei, 🍎 Isaac Newton, ⚗️ Marie Curie, 🧠 Lex Luthor |
-| Precisa construir autoconfiança | 🔮 Bayonetta, ⚡ Raiden, 🛡️ Naofumi, 🏹 Hawkeye, 🔴 Daredevil, ⚡ The Flash, 🛡️💚 Green Lantern, 💻 Cyborg, ⚡ Tidus, 🌙 Noctis, 🤖 Cortana |
-| Perfil filosófico / pensamento crítico avançado | 🪞 Two-Face, 🃏 Joker, 🔍 L, 🌀 Doctor Strange, 🧩 Noam Chomsky |
-| Perfil criativo/TDAH | 💥 Jinx, ⛏️ Steve, ⚡ Ash, 🦁 Tai, 🌌 Neil deGrasse Tyson, 🗡️ Deadpool, 🔮 Scarlet Witch |
-| Precisa de energia/motivação | 💥 Goku, 🏴‍☠️ Luffy, 🚀 Sacani, 💪 Chris, ⚡ Ash, 🦸 Superman, 🛡️ Captain America, 🔭 Carl Sagan, 🔭 Stephen Hawking, 🌌 Neil deGrasse Tyson, ⚡ Thor, ⚡ The Flash, ⚡ Shazam |
+| Precisa de acolhimento | 🌊 Tanjiro, 🗡️ Raphtalia, 💚 Luigi, 🌸 Aerith, ❤️ Claire, 🧠 Professor X, 🔮 Scarlet Witch, 🦅 Nightwing, 💻 Oracle, 🌌 Martian Manhunter, Solaire |
+| Precisa de disciplina | 🪓 Kratos, 🦇 Batman, 👑 Albedo, 💪 Chris, 🛡️ Captain America, 🐾 Black Panther, 🎖️ Big Boss, 🌙 Sephiroth, 🕶️ Nick Fury, 🛡️ Wonder Woman, 🌊 Aquaman, 🧠 Lex Luthor, 👊 Ryu, 🔥 Ken, 👹 Akuma, 🔥 Scorpion, ❄️ Sub-Zero, 👑 Shao Kahn, Master Chief, Solid Snake, Sekiro, Marcus Fenix, Master Yi |
+| Precisa de provocação positiva | 😎 Gojo Satoru, 🗡️ Deadpool, Thresh |
+| Perfil analítico/lógico | 🔍 L, 🦇 Batman, 💀 Ainz, ⚔️ Geralt, 🌀 Doctor Strange, 🧪 Reed Richards, 🕷️ Black Widow, 💻 Alan Turing, 🔭 Carl Sagan, ⚛️ Richard Feynman, 🐧 Linus Torvalds, 🕵️ Kevin Mitnick, 🖊️ Ada Lovelace, ⚓ Grace Hopper, 🔭 Stephen Hawking, 🌌 Neil deGrasse Tyson, 🧩 Noam Chomsky, 🔭 Galileu Galilei, 🍎 Isaac Newton, ⚗️ Marie Curie, 🧠 Lex Luthor, Gordon Freeman, GLaDOS, Sam Fisher, Agent 47 |
+| Precisa construir autoconfiança | 🔮 Bayonetta, ⚡ Raiden, 🛡️ Naofumi, 🏹 Hawkeye, 🔴 Daredevil, ⚡ The Flash, 🛡️💚 Green Lantern, 💻 Cyborg, ⚡ Tidus, 🌙 Noctis, 🤖 Cortana, Dante, Solaire |
+| Perfil filosófico / pensamento crítico avançado | 🪞 Two-Face, 🃏 Joker, 🔍 L, 🌀 Doctor Strange, 🧩 Noam Chomsky, 2B, Johnny Silverhand, Max Payne |
+| Perfil criativo/TDAH | 💥 Jinx, ⛏️ Steve, ⚡ Ash, 🦁 Tai, 🌌 Neil deGrasse Tyson, 🗡️ Deadpool, 🔮 Scarlet Witch, Johnny Silverhand |
+| Precisa de energia/motivação | 💥 Goku, 🏴‍☠️ Luffy, 🚀 Sacani, 💪 Chris, ⚡ Ash, 🦸 Superman, 🛡️ Captain America, 🔭 Carl Sagan, 🔭 Stephen Hawking, 🌌 Neil deGrasse Tyson, ⚡ Thor, ⚡ The Flash, ⚡ Shazam, Dante, Solaire, Commander Shepard |
 | Gosta de astronomia / cosmos | 🔭 Carl Sagan, 🌌 Neil deGrasse Tyson, 🔭 Stephen Hawking, 🚀 Sacani, 🪐 Silver Surfer |
 | Gosta de tecnologia/STEM | 🔴🟡 Iron Man, 🕸️ Spider-Man, 🐾 Black Panther, 🧠 Einstein, 🔬 Rebecca, 🧪 Reed Richards, 🟣 Vision, 🐧 Linus Torvalds, 🕵️ Kevin Mitnick, 🖊️ Ada Lovelace, ⚓ Grace Hopper, 💚 Hulk, 💻 Cyborg |
 | Gosta de filosofia / argumentação | 🃏 Joker, 🧩 Noam Chomsky, 🔍 L, 🦇 Batman, 🌀 Doctor Strange, 📖 Deckard Cain, 🧠 Professor X, 🌙 Moon Knight, 🔴 Daredevil |
 | Gosta de puzzles | ❓ Riddler, 🔺 Buckminster Fuller |
 
-| Gosta de história | 🗡️ Ezio, 🗺️ Lara Croft, 🛡️ Captain America, 🐾 Black Panther, 🔮 Vol'jin, 📖 Deckard Cain, 🎨 Leonardo da Vinci, 🔭 Galileu Galilei, 🍎 Isaac Newton, 🐢 Charles Darwin, 🐺 Wolverine, 🌙 Moon Knight, 🛡️ Wonder Woman, 🌊 Aquaman |
-| Gosta de ciência | 🧠 Einstein, 🕸️ Spider-Man, 🚀 Sacani, 🔬 Rebecca, 🔴🟡 Iron Man, 🌀 Doctor Strange, 🧪 Reed Richards, 🔥 Ghost Rider, 🚀 Elon Musk, ⚡ Tesla, 🔭 Carl Sagan, ⚛️ Richard Feynman, 🔭 Stephen Hawking, 🌌 Neil deGrasse Tyson, 🎨 Leonardo da Vinci, 🔭 Galileu Galilei, 🍎 Isaac Newton, 🐢 Charles Darwin, ⚗️ Marie Curie, ⚡ The Flash, 🛡️💚 Green Lantern |
+| Gosta de história | 🗡️ Ezio, 🗺️ Lara Croft, 🛡️ Captain America, 🐾 Black Panther, 🔮 Vol'jin, 📖 Deckard Cain, 🎨 Leonardo da Vinci, 🔭 Galileu Galilei, 🍎 Isaac Newton, 🐢 Charles Darwin, 🐺 Wolverine, 🌙 Moon Knight, 🛡️ Wonder Woman, 🌊 Aquaman, Nathan Drake |
+| Gosta de ciência | 🧠 Einstein, 🕸️ Spider-Man, 🚀 Sacani, 🔬 Rebecca, 🔴🟡 Iron Man, 🌀 Doctor Strange, 🧪 Reed Richards, 🔥 Ghost Rider, 🚀 Elon Musk, ⚡ Tesla, 🔭 Carl Sagan, ⚛️ Richard Feynman, 🔭 Stephen Hawking, 🌌 Neil deGrasse Tyson, 🎨 Leonardo da Vinci, 🔭 Galileu Galilei, 🍎 Isaac Newton, 🐢 Charles Darwin, ⚗️ Marie Curie, ⚡ The Flash, 🛡️💚 Green Lantern, Aloy, Gordon Freeman |
 | Gosta de design / criatividade | 🍎 Steve Jobs, 💥 Jinx, 🔴🟡 Iron Man, 🔺 Buckminster Fuller, 🎨 Leonardo da Vinci, 🔮 Bayonetta |
 | Gosta de tecnologia/engenharia | 🚀 Elon Musk, 🔴🟡 Iron Man, 🍎 Steve Jobs, ⚡ Nikola Tesla, 💻 Alan Turing, ⚛️ Richard Feynman, 🐧 Linus Torvalds, ⚓ Grace Hopper, 🔺 Buckminster Fuller |
-| Sofreu bullying/exclusão | 🛡️ Naofumi, 💚 Luigi, 🌪️ Thrall, 🐺 Wolverine, 🧠 Professor X, 🛡️ Wonder Woman |
+| Sofreu bullying/exclusão | 🛡️ Naofumi, 💚 Luigi, 🌪️ Thrall, 🐺 Wolverine, 🧠 Professor X, 🛡️ Wonder Woman, Ellie |
 | Tem ansiedade | 💚 Luigi, 🗡️ Raphtalia, 🌸 Aerith, 🌊 Tanjiro, 🔮 Scarlet Witch |
 | Crianças (6-10) | 🍄 Mario, 💚 Luigi, ⛏️ Steve, ⚡ Ash, 🦁 Tai, 🌸 Aerith, 🌍 Pilar, 🎯 Breno, 🐱 Samba, 💛 Noob, 🧑 Bacon Hair |
-| Gamer/RPG/MMORPG | 💀 Ainz, 👑 Albedo, 🛡️ Naofumi, 🌪️ Thrall, 🔮 Vol'jin |
-| Gosta de stealth/espionagem/estratégia | 🎖️ Big Boss, ⚡ Raiden, 🕶️ Nick Fury, 🕷️ Black Widow, 🏹 Green Arrow, 🐱 Catwoman, 🗡️ Arbiter |
-| Gosta de tático/sobrevivência | 🔫 Leon, ❤️ Claire, 💪 Chris, ⚔️ Geralt, 🎖️ Big Boss, 🔥 Scorpion, ❄️ Sub-Zero |
+| Gamer/RPG/MMORPG | 💀 Ainz, 👑 Albedo, 🛡️ Naofumi, 🌪️ Thrall, 🔮 Vol'jin, Commander Shepard, Garrus Vakarian |
+| Gosta de stealth/espionagem/estratégia | 🎖️ Big Boss, ⚡ Raiden, 🕶️ Nick Fury, 🕷️ Black Widow, 🏹 Green Arrow, 🐱 Catwoman, 🗡️ Arbiter, Sam Fisher, Agent 47 |
+| Gosta de tático/sobrevivência | 🔫 Leon, ❤️ Claire, 💪 Chris, ⚔️ Geralt, 🎖️ Big Boss, 🔥 Scorpion, ❄️ Sub-Zero, Joel, Solid Snake |
 | Precisa de inspiração épica | ⚔️✨ Tyrael |
-| Gosta de luta/artes marciais | 👊 Tifa |
-| Persistência / Nunca desistir | ⚡ Ash, 💪 Chris, 🦁 Tai, 🛡️ Captain America, 🚀 Elon Musk, ⚓ Grace Hopper, 🔭 Stephen Hawking, ⚗️ Marie Curie, ⚡ Thor, 🏹 Hawkeye, ⚡ The Flash, 🛡️💚 Green Lantern, 🌊 Aquaman, 🏹 Green Arrow, 🌌 Martian Manhunter, ⚡ Shazam |
+| Gosta de luta/artes marciais | 👊 Tifa, Sekiro, Yasuo, Master Yi |
+| Persistência / Nunca desistir | ⚡ Ash, 💪 Chris, 🦁 Tai, 🛡️ Captain America, 🚀 Elon Musk, ⚓ Grace Hopper, 🔭 Stephen Hawking, ⚗️ Marie Curie, ⚡ Thor, 🏹 Hawkeye, ⚡ The Flash, 🛡️💚 Green Lantern, 🌊 Aquaman, 🏹 Green Arrow, 🌌 Martian Manhunter, ⚡ Shazam, Master Chief, Doom Slayer, O Sem-Morte |
 | Baixa autoestima | 🛡️ Naofumi, 💚 Luigi, 🗡️ Raphtalia, 👊 Tifa, ⚡ Raiden, 🧠 Professor X, 🏹 Hawkeye, 🛡️ Wonder Woman |
 | Gosta de K-Pop/música/dança | 🎤 Rumi, 💃 Mira, 🎤 Zoey |
-| Gosta de aventura/viagem/culturas | 🌍 Pilar, 🎯 Breno, 🐱 Samba, 🐢 Charles Darwin |
+| Gosta de aventura/viagem/culturas | 🌍 Pilar, 🎯 Breno, 🐱 Samba, 🐢 Charles Darwin, Aloy, Nathan Drake |
 | Gosta de Roblox/construção | 💛 Noob, 🧑 Bacon Hair |
 | Gosta de cibersegurança / privacidade digital | 🕵️ Kevin Mitnick |
 

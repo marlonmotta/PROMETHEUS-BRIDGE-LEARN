@@ -37,8 +37,32 @@ pub mod secure_store;
 pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
     // ── Fictional ────────────────────────────────────────────────────────
     (
+        "2b-nier",
+        include_str!("../../../personas/fictional/2b-nier.json"),
+    ),
+    (
         "aerith",
         include_str!("../../../personas/fictional/aerith.json"),
+    ),
+    (
+        "agent-47",
+        include_str!("../../../personas/fictional/agent-47.json"),
+    ),
+    (
+        "akuma",
+        include_str!("../../../personas/fictional/akuma.json"),
+    ),
+    (
+        "albedo",
+        include_str!("../../../personas/fictional/albedo.json"),
+    ),
+    (
+        "aloy",
+        include_str!("../../../personas/fictional/aloy.json"),
+    ),
+    (
+        "alucard",
+        include_str!("../../../personas/fictional/alucard.json"),
     ),
     (
         "aquaman",
@@ -49,20 +73,16 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/arbiter.json"),
     ),
     (
+        "arthur-morgan",
+        include_str!("../../../personas/fictional/arthur-morgan.json"),
+    ),
+    (
+        "artorias",
+        include_str!("../../../personas/fictional/artorias.json"),
+    ),
+    (
         "ainz-ooal-gown",
         include_str!("../../../personas/fictional/ainz-ooal-gown.json"),
-    ),
-    (
-        "akuma",
-        include_str!("../../../personas/fictional/akuma.json"),
-    ),
-    (
-        "alucard",
-        include_str!("../../../personas/fictional/alucard.json"),
-    ),
-    (
-        "albedo",
-        include_str!("../../../personas/fictional/albedo.json"),
     ),
     (
         "ash-ketchum",
@@ -105,6 +125,14 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/catwoman.json"),
     ),
     (
+        "chell",
+        include_str!("../../../personas/fictional/chell.json"),
+    ),
+    (
+        "chosen-undead",
+        include_str!("../../../personas/fictional/chosen-undead.json"),
+    ),
+    (
         "chris-redfield",
         include_str!("../../../personas/fictional/chris-redfield.json"),
     ),
@@ -117,12 +145,20 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/cloud-strife.json"),
     ),
     (
+        "commander-shepard",
+        include_str!("../../../personas/fictional/commander-shepard.json"),
+    ),
+    (
         "cortana",
         include_str!("../../../personas/fictional/cortana.json"),
     ),
     (
         "cyborg",
         include_str!("../../../personas/fictional/cyborg.json"),
+    ),
+    (
+        "dante",
+        include_str!("../../../personas/fictional/dante.json"),
     ),
     (
         "daredevil",
@@ -141,8 +177,16 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/doctor-strange.json"),
     ),
     (
+        "doom-slayer",
+        include_str!("../../../personas/fictional/doom-slayer.json"),
+    ),
+    (
         "edward-elric",
         include_str!("../../../personas/fictional/edward-elric.json"),
+    ),
+    (
+        "ellie-williams",
+        include_str!("../../../personas/fictional/ellie-williams.json"),
     ),
     (
         "eren-yeager",
@@ -153,28 +197,16 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/ezio-auditore.json"),
     ),
     (
-        "green-arrow",
-        include_str!("../../../personas/fictional/green-arrow.json"),
-    ),
-    (
         "gandalf",
         include_str!("../../../personas/fictional/gandalf.json"),
     ),
     (
+        "garrus-vakarian",
+        include_str!("../../../personas/fictional/garrus-vakarian.json"),
+    ),
+    (
         "genos",
         include_str!("../../../personas/fictional/genos.json"),
-    ),
-    (
-        "gojo-satoru",
-        include_str!("../../../personas/fictional/gojo-satoru.json"),
-    ),
-    (
-        "gon-freecss",
-        include_str!("../../../personas/fictional/gon-freecss.json"),
-    ),
-    (
-        "harley-quinn",
-        include_str!("../../../personas/fictional/harley-quinn.json"),
     ),
     (
         "geralt",
@@ -185,8 +217,28 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/ghost-rider.json"),
     ),
     (
+        "glados",
+        include_str!("../../../personas/fictional/glados.json"),
+    ),
+    (
         "gojo-satoru",
         include_str!("../../../personas/fictional/gojo-satoru.json"),
+    ),
+    (
+        "goku",
+        include_str!("../../../personas/fictional/goku.json"),
+    ),
+    (
+        "gon-freecss",
+        include_str!("../../../personas/fictional/gon-freecss.json"),
+    ),
+    (
+        "gordon-freeman",
+        include_str!("../../../personas/fictional/gordon-freeman.json"),
+    ),
+    (
+        "green-arrow",
+        include_str!("../../../personas/fictional/green-arrow.json"),
     ),
     (
         "green-lantern",
@@ -201,40 +253,24 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/guts.json"),
     ),
     (
-        "goku",
-        include_str!("../../../personas/fictional/goku.json"),
-    ),
-    (
-        "vegeta",
-        include_str!("../../../personas/fictional/vegeta.json"),
-    ),
-    (
-        "green-arrow",
-        include_str!("../../../personas/fictional/green-arrow.json"),
+        "harley-quinn",
+        include_str!("../../../personas/fictional/harley-quinn.json"),
     ),
     (
         "hawkeye",
         include_str!("../../../personas/fictional/hawkeye.json"),
     ),
     (
-        "hulk",
-        include_str!("../../../personas/fictional/hulk.json"),
-    ),
-    (
         "hisoka-morow",
         include_str!("../../../personas/fictional/hisoka-morow.json"),
     ),
     (
+        "hulk",
+        include_str!("../../../personas/fictional/hulk.json"),
+    ),
+    (
         "iron-man",
         include_str!("../../../personas/fictional/iron-man.json"),
-    ),
-    (
-        "jinx",
-        include_str!("../../../personas/fictional/jinx.json"),
-    ),
-    (
-        "jiraiya-sensei",
-        include_str!("../../../personas/fictional/jiraiya-sensei.json"),
     ),
     (
         "itachi-uchiha",
@@ -245,6 +281,22 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/itadori-yuji.json"),
     ),
     (
+        "jinx",
+        include_str!("../../../personas/fictional/jinx.json"),
+    ),
+    (
+        "jiraiya-sensei",
+        include_str!("../../../personas/fictional/jiraiya-sensei.json"),
+    ),
+    (
+        "joel-miller",
+        include_str!("../../../personas/fictional/joel-miller.json"),
+    ),
+    (
+        "johnny-silverhand",
+        include_str!("../../../personas/fictional/johnny-silverhand.json"),
+    ),
+    (
         "joker",
         include_str!("../../../personas/fictional/joker.json"),
     ),
@@ -252,18 +304,18 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         "kakashi",
         include_str!("../../../personas/fictional/kakashi.json"),
     ),
-    ("ken", include_str!("../../../personas/fictional/ken.json")),
     (
         "kefka",
         include_str!("../../../personas/fictional/kefka.json"),
     ),
-    (
-        "kratos",
-        include_str!("../../../personas/fictional/kratos.json"),
-    ),
+    ("ken", include_str!("../../../personas/fictional/ken.json")),
     (
         "killua-zoldyck",
         include_str!("../../../personas/fictional/killua-zoldyck.json"),
+    ),
+    (
+        "kratos",
+        include_str!("../../../personas/fictional/kratos.json"),
     ),
     (
         "l-lawliet",
@@ -298,14 +350,6 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/light-yagami.json"),
     ),
     (
-        "lightning",
-        include_str!("../../../personas/fictional/lightning.json"),
-    ),
-    (
-        "lex-luthor",
-        include_str!("../../../personas/fictional/lex-luthor.json"),
-    ),
-    (
         "link",
         include_str!("../../../personas/fictional/link.json"),
     ),
@@ -318,12 +362,28 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/luffy.json"),
     ),
     (
+        "marcus-fenix",
+        include_str!("../../../personas/fictional/marcus-fenix.json"),
+    ),
+    (
         "mario",
         include_str!("../../../personas/fictional/mario.json"),
     ),
     (
         "martian-manhunter",
         include_str!("../../../personas/fictional/martian-manhunter.json"),
+    ),
+    (
+        "master-chief",
+        include_str!("../../../personas/fictional/master-chief.json"),
+    ),
+    (
+        "master-yi",
+        include_str!("../../../personas/fictional/master-yi.json"),
+    ),
+    (
+        "max-payne",
+        include_str!("../../../personas/fictional/max-payne.json"),
     ),
     (
         "meruem",
@@ -354,20 +414,24 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/naruto.json"),
     ),
     (
+        "nathan-drake",
+        include_str!("../../../personas/fictional/nathan-drake.json"),
+    ),
+    (
         "nezuko",
         include_str!("../../../personas/fictional/nezuko.json"),
     ),
     (
-        "noctis",
-        include_str!("../../../personas/fictional/noctis.json"),
+        "nick-fury",
+        include_str!("../../../personas/fictional/nick-fury.json"),
     ),
     (
         "nightwing",
         include_str!("../../../personas/fictional/nightwing.json"),
     ),
     (
-        "nick-fury",
-        include_str!("../../../personas/fictional/nick-fury.json"),
+        "noctis",
+        include_str!("../../../personas/fictional/noctis.json"),
     ),
     (
         "noob-roblox",
@@ -419,8 +483,16 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/saitama.json"),
     ),
     (
+        "sam-fisher",
+        include_str!("../../../personas/fictional/sam-fisher.json"),
+    ),
+    (
         "samba",
         include_str!("../../../personas/fictional/samba.json"),
+    ),
+    (
+        "samus-aran",
+        include_str!("../../../personas/fictional/samus-aran.json"),
     ),
     (
         "sanji",
@@ -439,6 +511,10 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/scorpion.json"),
     ),
     (
+        "sekiro",
+        include_str!("../../../personas/fictional/sekiro.json"),
+    ),
+    (
         "sephiroth",
         include_str!("../../../personas/fictional/sephiroth.json"),
     ),
@@ -453,6 +529,14 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
     (
         "silver-surfer",
         include_str!("../../../personas/fictional/silver-surfer.json"),
+    ),
+    (
+        "solaire",
+        include_str!("../../../personas/fictional/solaire.json"),
+    ),
+    (
+        "solid-snake",
+        include_str!("../../../personas/fictional/solid-snake.json"),
     ),
     (
         "spider-man",
@@ -475,16 +559,16 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/superman.json"),
     ),
     (
-        "the-flash",
-        include_str!("../../../personas/fictional/the-flash.json"),
-    ),
-    (
         "tai-kamiya",
         include_str!("../../../personas/fictional/tai-kamiya.json"),
     ),
     (
         "tanjiro",
         include_str!("../../../personas/fictional/tanjiro.json"),
+    ),
+    (
+        "the-flash",
+        include_str!("../../../personas/fictional/the-flash.json"),
     ),
     (
         "thor",
@@ -495,20 +579,32 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         include_str!("../../../personas/fictional/thrall.json"),
     ),
     (
-        "tifa",
-        include_str!("../../../personas/fictional/tifa.json"),
+        "thresh",
+        include_str!("../../../personas/fictional/thresh.json"),
     ),
     (
         "tidus",
         include_str!("../../../personas/fictional/tidus.json"),
     ),
     (
-        "tyrael",
-        include_str!("../../../personas/fictional/tyrael.json"),
+        "tifa",
+        include_str!("../../../personas/fictional/tifa.json"),
     ),
     (
         "two-face",
         include_str!("../../../personas/fictional/two-face.json"),
+    ),
+    (
+        "tyrael",
+        include_str!("../../../personas/fictional/tyrael.json"),
+    ),
+    (
+        "v-cyberpunk",
+        include_str!("../../../personas/fictional/v-cyberpunk.json"),
+    ),
+    (
+        "vegeta",
+        include_str!("../../../personas/fictional/vegeta.json"),
     ),
     (
         "vision",
@@ -525,6 +621,10 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
     (
         "wonder-woman",
         include_str!("../../../personas/fictional/wonder-woman.json"),
+    ),
+    (
+        "yasuo",
+        include_str!("../../../personas/fictional/yasuo.json"),
     ),
     (
         "zoey",
