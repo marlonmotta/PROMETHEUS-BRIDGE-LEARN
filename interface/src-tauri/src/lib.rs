@@ -244,10 +244,7 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         "frodo",
         include_str!("../../../personas/fictional/frodo.json"),
     ),
-    (
-        "fry",
-        include_str!("../../../personas/fictional/fry.json"),
-    ),
+    ("fry", include_str!("../../../personas/fictional/fry.json")),
     (
         "gandalf",
         include_str!("../../../personas/fictional/gandalf.json"),
@@ -545,10 +542,7 @@ pub const PERSONAS_EMBEDDED: &[(&str, &str)] = &[
         "nathan-drake",
         include_str!("../../../personas/fictional/nathan-drake.json"),
     ),
-    (
-        "neo",
-        include_str!("../../../personas/fictional/neo.json"),
-    ),
+    ("neo", include_str!("../../../personas/fictional/neo.json")),
     (
         "nezuko",
         include_str!("../../../personas/fictional/nezuko.json"),
