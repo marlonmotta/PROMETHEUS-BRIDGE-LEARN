@@ -26,6 +26,7 @@
 import { useReducer, useEffect, useCallback, useRef } from "react";
 import { invoke } from "./lib/tauri";
 import { SUBJECTS, type Persona, type Settings, type HistoryItem } from "@pbl/shared/constants";
+import { wrapExamContentWithHeader } from "@pbl/shared/examTemplate";
 import { appReducer, createInitialState, persistState } from "@pbl/shared/appReducer";
 import { useGenerate } from "./hooks/useGenerate";
 import { useExport } from "./hooks/useExport";
@@ -193,7 +194,13 @@ export default function App() {
               onGenerate={handleGenerate}
               onSaveHistory={handleSaveHistory}
               resultSaved={!!state.result && state.history.some((h) => h.result === state.result)}
-              onExport={(format) => handleExport(state.result, format)}
+              onExport={(format) => {
+                const forceHeader = format === "pdf" || state.settings.outputFormat === "exam";
+                const content = forceHeader
+                  ? wrapExamContentWithHeader(state.result)
+                  : state.result;
+                handleExport(content, format);
+              }}
               onImportFile={handleImportFile}
             />
           )}

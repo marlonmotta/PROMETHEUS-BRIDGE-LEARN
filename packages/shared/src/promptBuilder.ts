@@ -55,7 +55,7 @@ const FORMAT_INSTRUCTIONS: Record<string, string> = {
 Nome: ______________________________
 Professor(a): ______________________________ (deixar em branco para o professor preencher)
 Turma: ____________  Data: ____/____/________
-Valor: _____ pontos
+Nota: _____
 
 [Introdução imersiva: 1-2 parágrafos curtos na voz da persona contextualizando a avaliação e motivando o aluno]
 
@@ -66,8 +66,9 @@ REGRAS:
 - Adapte a linguagem ao universo da persona nos enunciados, mas o conteúdo acadêmico deve ser preciso
 - Numere todas as questões sequencialmente
 - Para questões de múltipla escolha, use a) b) c) d)
-- Inclua espaço para respostas dissertativas (linhas em branco)
-- Se o conteúdo original contiver gabarito, inclua-o ao final da prova adaptada`,
+- Para questões dissertativas, adicione apenas de 3 a 5 linhas em branco para a resposta (NÃO use centenas de underlines/traços).
+- Se o conteúdo original contiver gabarito, inclua-o ao final da prova adaptada
+- IMPORTANTE: Se as regras da persona pedirem para gerar um "simulado limpo" ou "avaliação sem tema" no final, você DEVE separar a versão adaptada da versão limpa escrevendo EXATAMENTE a linha "--- PAGE BREAK ---" (sem aspas) entre as duas provas.`,
 
   summary: `FORMATO DE SAÍDA OBRIGATÓRIO - Formate o conteúdo adaptado como um RESUMO DIDÁTICO seguindo EXATAMENTE esta estrutura:
 
@@ -98,7 +99,8 @@ DESENVOLVIMENTO
 GLOSSÁRIO
 [Termos técnicos do conteúdo explicados pela persona, 1 linha cada]
 
-IMPORTANTE: Se o conteúdo original contiver gabarito ou respostas, inclua-os ao final.`,
+IMPORTANTE: Se o conteúdo original contiver gabarito ou respostas, inclua-os ao final.
+- IMPORTANTE: Se as regras da persona pedirem para gerar um "simulado limpo" no final, separe a versão adaptada da limpa escrevendo EXATAMENTE a linha "--- PAGE BREAK ---" (sem aspas) entre elas.`,
 
   exercises: `FORMATO DE SAÍDA OBRIGATÓRIO - Formate o conteúdo adaptado como uma LISTA DE EXERCÍCIOS seguindo EXATAMENTE esta estrutura:
 
@@ -124,7 +126,8 @@ NÍVEL 3 - DESAFIO
 [Exercícios avançados e abertos, numerados]
 
 Use o conteúdo fornecido como base para criar os exercícios. Adapte a linguagem ao universo da persona nos enunciados.
-IMPORTANTE: Se o conteúdo original contiver gabarito, inclua-o ao final da lista adaptada.`,
+IMPORTANTE: Se o conteúdo original contiver gabarito, inclua-o ao final da lista adaptada.
+- IMPORTANTE: Se as regras da persona pedirem para gerar um "simulado limpo" no final, separe a versão adaptada da limpa escrevendo EXATAMENTE a linha "--- PAGE BREAK ---" (sem aspas) entre elas.`,
 
   lesson_plan: `FORMATO DE SAÍDA OBRIGATÓRIO - Formate o conteúdo adaptado como um PLANO DE AULA seguindo EXATAMENTE esta estrutura:
 
@@ -160,7 +163,9 @@ Duração: ____________
    [Como verificar se os objetivos foram alcançados]
 
 5. OBSERVAÇÕES PARA O PROFESSOR
-   [Dicas de adaptação e possíveis dificuldades]`,
+   [Dicas de adaptação e possíveis dificuldades]
+
+- IMPORTANTE: Se as regras da persona pedirem para gerar um "simulado limpo" no final, separe a versão adaptada da limpa escrevendo EXATAMENTE a linha "--- PAGE BREAK ---" (sem aspas) entre elas.`,
 };
 
 /**

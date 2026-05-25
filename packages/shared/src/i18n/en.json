@@ -281,6 +281,7 @@
     "teacherField": "Teacher:",
     "classField": "Class:",
     "dateField": "Date:",
+    "valueField": "Grade:",
     "footer": "Generated with PROMETHEUS · BRIDGE · LEARN (PBL)",
     "htmlTitle": "PBL Adaptation - {{persona}}",
     "htmlTitleSimple": "PBL Adaptation"

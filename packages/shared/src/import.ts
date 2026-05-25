@@ -16,8 +16,6 @@ import { t as tStandalone, getLocale } from "./i18n";
 /** Extensões de imagem suportadas para OCR */
 const IMAGE_EXTENSIONS = ["jpg", "jpeg", "png", "webp", "gif"];
 
-/** Extensões de documento suportadas para extração direta */
-const DOC_EXTENSIONS = ["txt", "md", "docx", "odt", "pdf"];
 
 /**
  * Verifica se a extensão é de imagem.

@@ -19,23 +19,7 @@ import type { Persona } from "@pbl/shared/constants";
 const AVATAR_BASE_DEFAULT =
   "https://raw.githubusercontent.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/main/personas/avatars";
 
-/** Gera uma cor HSL consistente a partir de uma string (hash determinístico) */
-export function idToColor(id: string): string {
-  let hash = 0;
-  for (let i = 0; i < id.length; i++) {
-    hash = id.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  return `hsl(${Math.abs(hash) % 360}, 60%, 45%)`;
-}
-
-/** Extrai as iniciais (até 2 letras) do display_name */
-export function getInitials(name: string): string {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() || "")
-    .join("");
-}
+import { idToColor, getInitials } from "./PersonaAvatarUtils";
 
 interface Props {
   persona: Persona;
