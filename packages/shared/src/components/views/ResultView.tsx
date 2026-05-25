@@ -147,6 +147,7 @@ export default memo(function ResultView({
         teacherField: t("exam.teacherField"),
         classField: t("exam.classField"),
         dateField: t("exam.dateField"),
+        valueField: t("exam.valueField"),
         footer: t("exam.footer"),
         htmlTitle: t("exam.htmlTitle", { persona: personaName }),
       },

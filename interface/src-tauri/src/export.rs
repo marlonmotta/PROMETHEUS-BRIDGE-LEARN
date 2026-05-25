@@ -316,6 +316,8 @@ fn generate_docx(content: &str, path: &str) -> Result<(), String> {
 
         if trimmed.is_empty() {
             doc = doc.add_paragraph(Paragraph::new());
+        } else if trimmed == "--- PAGE BREAK ---" {
+            doc = doc.add_paragraph(Paragraph::new().page_break_before(true));
         } else if trimmed == "---" || trimmed == "___" || trimmed == "***" {
             // Separador → parágrafo vazio com borda inferior
             doc = doc.add_paragraph(Paragraph::new());
@@ -507,7 +509,7 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
     let mut doc = genpdf::Document::new(font_family);
     doc.set_title("PBL - Conteúdo Adaptado");
     doc.set_minimal_conformance();
-    doc.set_font_size(10);
+    doc.set_font_size(11);
 
     // Margens (mm)
     let mut decorator = genpdf::SimplePageDecorator::new();
@@ -515,41 +517,30 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
     doc.set_page_decorator(decorator);
 
     // Estilos reutilizáveis para headings
-    let style_h1 = style::Style::new().bold().with_font_size(16);
-    let style_h2 = style::Style::new().bold().with_font_size(13);
-    let style_h3 = style::Style::new().bold().with_font_size(11);
-    let style_h4 = style::Style::new().bold().with_font_size(10);
+    let style_h1 = style::Style::new().bold().with_font_size(18);
+    let style_h2 = style::Style::new().bold().with_font_size(14);
+    let style_h3 = style::Style::new().bold().with_font_size(12);
+    let style_h4 = style::Style::new().bold().with_font_size(11);
     let style_quote = style::Style::new()
         .italic()
         .with_color(style::Color::Rgb(80, 80, 80));
 
     // Buffers para acumular itens de lista consecutivos
     let mut unordered_items: Vec<genpdf::elements::Paragraph> = Vec::new();
-    let mut ordered_items: Vec<genpdf::elements::Paragraph> = Vec::new();
 
     /// Flush de lista não-ordenada acumulada
     fn flush_unordered(doc: &mut genpdf::Document, items: &mut Vec<genpdf::elements::Paragraph>) {
         if items.is_empty() {
             return;
         }
-        let mut list = elements::UnorderedList::new();
+        let mut list = elements::UnorderedList::with_bullet("• ");
         for item in items.drain(..) {
             list.push(item);
         }
         doc.push(list);
     }
 
-    /// Flush de lista ordenada acumulada
-    fn flush_ordered(doc: &mut genpdf::Document, items: &mut Vec<genpdf::elements::Paragraph>) {
-        if items.is_empty() {
-            return;
-        }
-        let mut list = elements::OrderedList::new();
-        for item in items.drain(..) {
-            list.push(item);
-        }
-        doc.push(list);
-    }
+
 
     for line in content.lines() {
         let trimmed = line.trim();
@@ -557,15 +548,20 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
         // ── Linha em branco ──
         if trimmed.is_empty() {
             flush_unordered(&mut doc, &mut unordered_items);
-            flush_ordered(&mut doc, &mut ordered_items);
             doc.push(elements::Break::new(0.5));
+            continue;
+        }
+
+        // ── Page Break ──
+        if trimmed == "--- PAGE BREAK ---" {
+            flush_unordered(&mut doc, &mut unordered_items);
+            doc.push(elements::PageBreak::new());
             continue;
         }
 
         // ── Separadores (---, ___, ***) ──
         if (trimmed == "---" || trimmed == "___" || trimmed == "***") && trimmed.len() >= 3 {
             flush_unordered(&mut doc, &mut unordered_items);
-            flush_ordered(&mut doc, &mut ordered_items);
             doc.push(elements::Break::new(1.0));
             continue;
         }
@@ -573,7 +569,6 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
         // ── Headings (#, ##, ###, ####, #####, ######) ──
         if trimmed.starts_with('#') {
             flush_unordered(&mut doc, &mut unordered_items);
-            flush_ordered(&mut doc, &mut ordered_items);
 
             if let Some(heading) = trimmed.strip_prefix("###### ") {
                 let mut p = elements::Paragraph::default();
@@ -613,7 +608,6 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
         // ── Blockquote (> texto) ──
         if let Some(quote_text) = trimmed.strip_prefix("> ") {
             flush_unordered(&mut doc, &mut unordered_items);
-            flush_ordered(&mut doc, &mut ordered_items);
             let mut p = elements::Paragraph::default();
             p.push_styled(format!("  \u{201C}{}\u{201D}", quote_text), style_quote);
             doc.push(elements::PaddedElement::new(
@@ -628,7 +622,6 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
             .strip_prefix("- ")
             .or_else(|| trimmed.strip_prefix("+ "))
         {
-            flush_ordered(&mut doc, &mut ordered_items);
             let item = parse_md_line(rest);
             unordered_items.push(item);
             continue;
@@ -636,7 +629,6 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
         // * como bullet (somente se não é bold como ** ou separador ***)
         if trimmed.starts_with("* ") && !trimmed.starts_with("**") {
             if let Some(rest) = trimmed.strip_prefix("* ") {
-                flush_ordered(&mut doc, &mut ordered_items);
                 let item = parse_md_line(rest);
                 unordered_items.push(item);
                 continue;
@@ -648,9 +640,13 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
             let prefix = &trimmed[..dot_pos];
             if !prefix.is_empty() && prefix.chars().all(|c| c.is_ascii_digit()) {
                 flush_unordered(&mut doc, &mut unordered_items);
-                let rest = &trimmed[dot_pos + 2..];
-                let item = parse_md_line(rest);
-                ordered_items.push(item);
+                // Tratamos itens numerados como parágrafos normais (com indentação ou espaçamento se desejar)
+                // Usando parse_md_line em todo o 'trimmed' preserva o número no texto final
+                let p = parse_md_line(trimmed);
+                doc.push(elements::PaddedElement::new(
+                    p,
+                    genpdf::Margins::trbl(0, 0, 0, 5),
+                ));
                 continue;
             }
         }
@@ -663,7 +659,6 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
                 && trimmed.as_bytes().get(2) == Some(&b' ')
             {
                 flush_unordered(&mut doc, &mut unordered_items);
-                flush_ordered(&mut doc, &mut ordered_items);
                 // Itens de múltipla escolha → parágrafo indentado
                 let p = parse_md_line(trimmed);
                 doc.push(elements::PaddedElement::new(
@@ -678,7 +673,6 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
         let leading_spaces = line.len() - line.trim_start().len();
         if leading_spaces >= 4 {
             flush_unordered(&mut doc, &mut unordered_items);
-            flush_ordered(&mut doc, &mut ordered_items);
             let indent_mm = ((leading_spaces / 4) * 8).min(40) as i32;
             let p = parse_md_line(trimmed);
             doc.push(elements::PaddedElement::new(
@@ -690,14 +684,12 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
 
         // ── Texto normal com formatação inline ──
         flush_unordered(&mut doc, &mut unordered_items);
-        flush_ordered(&mut doc, &mut ordered_items);
         let p = parse_md_line(trimmed);
         doc.push(p);
     }
 
     // Flush de listas pendentes ao final
     flush_unordered(&mut doc, &mut unordered_items);
-    flush_ordered(&mut doc, &mut ordered_items);
 
     doc.render_to_file(path).map_err(|e| {
         log::error!("[PBL] Erro ao gerar PDF: {e}");
@@ -1143,3 +1135,6 @@ mod tests {
         let _p = parse_md_line("texto sem nenhum marcador");
     }
 }
+
+
+

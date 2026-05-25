@@ -307,6 +307,7 @@ export default function WebApp() {
                       teacherField: tStandalone("exam.teacherField", locale),
                       classField: tStandalone("exam.classField", locale),
                       dateField: tStandalone("exam.dateField", locale),
+                      valueField: tStandalone("exam.valueField", locale),
                       footer: tStandalone("exam.footer", locale),
                       htmlTitle: tStandalone("exam.htmlTitle", locale),
                     });
