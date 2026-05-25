@@ -107,10 +107,11 @@ export default function ToastContainer() {
   // Registra/limpa a referência global quando o componente monta/desmonta
   useEffect(() => {
     addToastGlobal = addToast;
+    const timers = timersRef.current;
     return () => {
       addToastGlobal = null;
-      timersRef.current.forEach(clearTimeout);
-      timersRef.current.clear();
+      timers.forEach(clearTimeout);
+      timers.clear();
     };
   }, [addToast]);
 

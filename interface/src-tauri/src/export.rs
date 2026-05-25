@@ -540,8 +540,6 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
         doc.push(list);
     }
 
-
-
     for line in content.lines() {
         let trimmed = line.trim();
 
@@ -1135,6 +1133,3 @@ mod tests {
         let _p = parse_md_line("texto sem nenhum marcador");
     }
 }
-
-
-

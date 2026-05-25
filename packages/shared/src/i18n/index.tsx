@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 /**
  * @module i18n
  * @description Sistema de internacionalização para o PBL.

@@ -61,7 +61,7 @@ export function stripExamHeader(content: string): string {
  *
  * @returns String com os campos de cabeçalho formatados
  */
-export function buildExamHeaderText(title?: string): string {
+export function buildExamHeaderText(_title?: string): string {
   const lines = [];
   lines.push("**Nome:** ______________________________");
   lines.push("**Professor(a):** ______________________________");

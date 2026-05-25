@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { idToColor, getInitials } from "@pbl/shared/components/PersonaAvatar";
+import { idToColor, getInitials } from "@pbl/shared/components/PersonaAvatarUtils";
 
 // ─── idToColor ───────────────────────────────────────────────────────────────
 
