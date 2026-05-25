@@ -9,6 +9,7 @@
     "./appReducer": "./src/appReducer.ts",
     "./components/Icon": "./src/components/Icon.tsx",
     "./components/PersonaAvatar": "./src/components/PersonaAvatar.tsx",
+    "./components/PersonaAvatarUtils": "./src/components/PersonaAvatarUtils.ts",
     "./components/Toast": "./src/components/Toast.tsx",
     "./components/ErrorBoundary": "./src/components/ErrorBoundary.tsx",
     "./storage": "./src/storage.ts",
