@@ -1,4 +1,4 @@
-﻿/**
+/**
  * @module web-exporters
  * @description Exportadores robustos para DOCX e PDF no browser.
  *
@@ -9,8 +9,11 @@
  * - **PDF**: biblioteca `jspdf` - gera PDF com suporte a texto longo
  */
 
-import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
+import { Document, Packer, Paragraph, TextRun, HeadingLevel, PageBreak } from "docx";
 import { jsPDF } from "jspdf";
+import { downloadBlob } from "./download-blob";
+
+export { downloadBlob };
 
 /**
  * Gera um arquivo DOCX a partir de texto e dispara download.
@@ -38,6 +41,12 @@ export async function exportDocx(
     // Linha vazia
     if (!trimmed) {
       paragraphs.push(new Paragraph({ children: [] }));
+      continue;
+    }
+
+    // Quebra de página explícita (paridade com backend Rust)
+    if (trimmed === "--- PAGE BREAK ---") {
+      paragraphs.push(new Paragraph({ children: [new PageBreak()] }));
       continue;
     }
 
@@ -95,7 +104,7 @@ export async function exportDocx(
     if (/^[-+*] /.test(trimmed) && !trimmed.startsWith("**")) {
       const rest = trimmed.slice(2);
       paragraphs.push(new Paragraph({
-        children: parseInlineMarkdown(rest),
+        children: [new TextRun({ text: "• ", size: 24 }), ...parseInlineMarkdown(rest)],
         indent: { left: 360 },
         spacing: { after: 80 },
       }));
@@ -202,16 +211,4 @@ export function exportPdf(content: string, filename: string): void {
   }
 
   pdf.save(filename || "pbl-adaptacao.pdf");
-}
-
-/** Helper: dispara download de um Blob como arquivo */
-export function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
 }

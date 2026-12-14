@@ -27,8 +27,8 @@ export function useImportFile({ settings, dispatch }: UseImportFileParams) {
       const { open } = await import("@tauri-apps/plugin-dialog");
       const selected = await open({
         filters: [
-          { name: t("content.importAllSupported"), extensions: ["pdf", "docx", "txt", "md", "jpg", "jpeg", "png", "webp", "gif"] },
-          { name: t("content.importDocuments"), extensions: ["pdf", "docx", "txt", "md"] },
+          { name: t("content.importAllSupported"), extensions: ["pdf", "docx", "odt", "txt", "md", "jpg", "jpeg", "png", "webp", "gif"] },
+          { name: t("content.importDocuments"), extensions: ["pdf", "docx", "odt", "txt", "md"] },
           { name: t("content.importImages"), extensions: ["jpg", "jpeg", "png", "webp", "gif"] },
         ],
         multiple: false,
@@ -50,6 +50,7 @@ export function useImportFile({ settings, dispatch }: UseImportFileParams) {
             apiKey: settings.apiKey || "",
             model: settings.mode === "offline" ? (settings.ollamaModel || "llava") : (settings.model || ""),
             mode: settings.mode || "online",
+            ollamaUrl: settings.ollamaUrl || undefined,
           });
           if (text) {
             dispatch({ type: "SET_CONTENT", content: text });
