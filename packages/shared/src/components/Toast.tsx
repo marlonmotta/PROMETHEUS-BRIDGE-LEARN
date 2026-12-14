@@ -107,7 +107,7 @@ export default function ToastContainer() {
   const addToast = useCallback(
     (message: string, type: ToastType = "info", action?: ToastAction) => {
       const id = ++counterRef.current;
-      setToasts((prev) => [...prev, { id, message, type, action }]);
+      setToasts((prev) => [...prev.slice(-2), { id, message, type, action }]);
       const duration = action ? 6000 : 4000;
       const timer = setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -136,7 +136,8 @@ export default function ToastContainer() {
         return (
           <div
             key={item.id}
-            role="alert"
+            role={item.type === "error" ? "alert" : "status"}
+            aria-live={item.type === "error" ? "assertive" : "polite"}
             className={`pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-sm border shadow-[0_8px_24px_rgba(0,0,0,0.35)] text-[13px] font-medium animate-slide-in ${style.container}`}
           >
             <Icon
@@ -152,19 +153,20 @@ export default function ToastContainer() {
                   item.action?.onClick();
                   setToasts((prev) => prev.filter((x) => x.id !== item.id));
                 }}
-                className="text-[12px] font-semibold text-accent hover:text-accent-2 px-2 py-0.5 rounded-sm bg-bg-3 transition-colors shrink-0"
+                className="text-[12px] font-semibold text-accent hover:text-accent-2 px-2.5 py-1 rounded-sm bg-bg-3 transition-colors shrink-0"
               >
                 {item.action.label}
               </button>
             )}
             <button
+              type="button"
               onClick={() =>
                 setToasts((prev) => prev.filter((x) => x.id !== item.id))
               }
-              className="ml-1 text-txt-3 hover:text-txt transition-colors p-0.5 shrink-0"
+              className="ml-0.5 w-7 h-7 flex items-center justify-center rounded-sm text-txt-3 hover:text-txt hover:bg-bg-3 transition-colors shrink-0"
               aria-label={t("a11y.closeNotification")}
             >
-              <Icon name="x" size={12} />
+              <Icon name="x" size={13} />
             </button>
           </div>
         );

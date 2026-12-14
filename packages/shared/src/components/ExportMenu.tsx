@@ -25,6 +25,7 @@ export default memo(function ExportMenu({ onExport, compact = false }: Props) {
   const [pos, setPos] = useState<MenuPos | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const menuId = useId();
   const { t } = useI18n();
 
@@ -64,8 +65,11 @@ export default memo(function ExportMenu({ onExport, compact = false }: Props) {
 
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
+        e.preventDefault();
         setOpen(false);
         triggerRef.current?.focus();
+      } else if (e.key === "Tab") {
+        setOpen(false);
       }
     }
 
@@ -80,6 +84,32 @@ export default memo(function ExportMenu({ onExport, compact = false }: Props) {
       window.removeEventListener("scroll", updatePos, true);
     };
   }, [open, updatePos]);
+
+  useEffect(() => {
+    if (open) {
+      itemRefs.current[0]?.focus();
+    }
+  }, [open]);
+
+  function handleMenuKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    const count = items.length;
+    const currentIdx = itemRefs.current.findIndex(
+      (el) => el === document.activeElement,
+    );
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      itemRefs.current[(currentIdx + 1) % count]?.focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      itemRefs.current[(currentIdx - 1 + count) % count]?.focus();
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      itemRefs.current[0]?.focus();
+    } else if (e.key === "End") {
+      e.preventDefault();
+      itemRefs.current[count - 1]?.focus();
+    }
+  }
 
   const items = [
     {
@@ -114,6 +144,7 @@ export default memo(function ExportMenu({ onExport, compact = false }: Props) {
         ref={menuRef}
         id={menuId}
         role="menu"
+        onKeyDown={handleMenuKeyDown}
         style={{
           position: "fixed",
           left: pos.left,
@@ -123,17 +154,21 @@ export default memo(function ExportMenu({ onExport, compact = false }: Props) {
         }}
         className="z-[100] bg-bg-2 border border-border-strong rounded-sm shadow-[0_12px_32px_rgba(0,0,0,0.32)] p-1.5 pbl-popover-in"
       >
-        {items.map((item) => (
+        {items.map((item, idx) => (
           <button
             key={item.format}
+            ref={(el) => {
+              itemRefs.current[idx] = el;
+            }}
             type="button"
             role="menuitem"
             aria-label={`${t("a11y.exportAs")} ${item.format.toUpperCase()} — ${item.label}`}
             onClick={() => {
               onExport(item.format);
               setOpen(false);
+              triggerRef.current?.focus();
             }}
-            className="w-full text-left px-2.5 py-2 rounded-[6px] hover:bg-bg-3 transition-colors flex items-start gap-2.5"
+            className="w-full text-left px-2.5 py-2 rounded-[6px] hover:bg-bg-3 focus-visible:bg-bg-3 transition-colors flex items-start gap-2.5"
           >
             <Icon
               name={item.icon}

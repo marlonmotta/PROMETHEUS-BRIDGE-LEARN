@@ -82,7 +82,10 @@
     "aiModeOllama": "Local · {{model}}",
     "aiModeOnline": "{{provider}} · {{model}}",
     "aiModeManual": "Manual (Grátis)",
-    "personaCount": "{{count}} personagens"
+    "personaCount": "{{count}} personagens",
+    "sampleContent": "1) Calcule 3/4 + 1/2. Para somar frações com denominadores diferentes, encontre primeiro o mínimo múltiplo comum (MMC).\n\n2) Uma turma tem 24 alunos e 1/3 deles prefere matemática. Quantos alunos preferem matemática?",
+    "contentTabShort": "Conteúdo",
+    "copyFailed": "Não foi possível copiar automaticamente."
   },
   "personas": {
     "title": "Selecionar Persona",
@@ -203,7 +206,8 @@
     "supportTitle": "Suporte e Diagnóstico",
     "supportDesc": "Se algo não funcionar como esperado, você pode baixar o arquivo de registro técnico para compartilhar com o suporte. Nenhum dado pessoal ou prova sua é incluído.",
     "downloadLog": "Baixar log.txt",
-    "sendLogAnonymously": "Enviar log anonimamente"
+    "sendLogAnonymously": "Enviar log anonimamente",
+    "allSaved": "Tudo salvo"
   },
   "manager": {
     "title": "Biblioteca de Personas",
@@ -246,7 +250,11 @@
     "confirm": "Confirmar",
     "load": "Abrir",
     "deletedToast": "Atividade removida do histórico",
-    "undo": "Desfazer"
+    "undo": "Desfazer",
+    "searchPlaceholder": "Buscar por personagem, disciplina ou texto...",
+    "noResults": "Nenhuma atividade encontrada para essa busca.",
+    "countLabel": "{{count}} atividades salvas",
+    "startFirst": "Criar primeira adaptação"
   },
   "errors": {
     "aiTimeout": "Timeout: a IA não respondeu em 60 segundos. Tente novamente.",
@@ -314,7 +322,15 @@
     "backToHome": "Voltar para Home",
     "backToTop": "Voltar ao topo",
     "deleteAdaptationOf": "Excluir adaptação de {{persona}}",
-    "deletePersonaNamed": "Excluir persona {{name}}"
+    "deletePersonaNamed": "Excluir persona {{name}}",
+    "skipToContent": "Pular para o conteúdo principal",
+    "expandSidebar": "Expandir barra lateral",
+    "collapseSidebar": "Recolher barra lateral",
+    "clearSearch": "Limpar busca",
+    "collapsePersonaDetails": "Recolher detalhes do personagem",
+    "expandPersonaDetails": "Expandir detalhes do personagem",
+    "hideApiKey": "Ocultar chave de acesso",
+    "showApiKey": "Mostrar chave de acesso"
   },
   "exam": {
     "adaptedActivity": "Atividade Adaptada",

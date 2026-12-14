@@ -7,7 +7,7 @@
  */
 
 import { memo, type ReactNode } from "react";
-import { type View } from "@pbl/shared/constants";
+import { APP_VERSION, type View } from "@pbl/shared/constants";
 import Icon from "@pbl/shared/components/Icon";
 import { useI18n } from "@pbl/shared/i18n";
 import { type TranslationKey } from "../i18n/types";
@@ -65,7 +65,7 @@ export default memo(function SidebarContent({
           <span className="block text-[15px] font-semibold text-txt tracking-[-0.02em] leading-tight">
             PBL
           </span>
-          <span className="block text-[9px] text-txt-3 tracking-[0.04em] truncate mt-0.5">
+          <span className="block text-[10px] text-txt-3 tracking-[0.04em] truncate mt-0.5">
             PROMETHEUS · BRIDGE · LEARN
           </span>
         </div>
@@ -73,8 +73,12 @@ export default memo(function SidebarContent({
           <button
             type="button"
             onClick={onToggleCollapse}
-            aria-label={collapsed ? "Expandir barra lateral" : "Recolher barra lateral"}
-            title={collapsed ? "Expandir barra lateral" : "Recolher barra lateral"}
+            aria-label={
+              collapsed ? t("a11y.expandSidebar") : t("a11y.collapseSidebar")
+            }
+            title={
+              collapsed ? t("a11y.expandSidebar") : t("a11y.collapseSidebar")
+            }
             className="hidden md:flex w-7 h-7 items-center justify-center rounded-sm text-txt-3 hover:text-txt hover:bg-bg-3 transition-colors shrink-0"
           >
             <Icon name="panel-left" size={15} />
@@ -131,12 +135,10 @@ export default memo(function SidebarContent({
         {statusSlot}
         <span
           className={`text-[11px] font-mono text-txt-3 tabular-nums ${
-            collapsed ? "md:hidden pl-3.5" : "pl-3.5"
+            collapsed ? "md:hidden" : ""
           }`}
         >
-          v
-          {(globalThis as unknown as Record<string, string>).__APP_VERSION__ ??
-            "dev"}
+          v{APP_VERSION}
         </span>
       </div>
     </>

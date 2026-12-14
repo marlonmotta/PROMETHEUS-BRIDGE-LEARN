@@ -76,7 +76,10 @@
     "manualBannerDesc": "Cliquer sur Adapter génère une requête prête à coller dans ChatGPT, Gemini ou Claude.",
     "manualResultGuide": "Copiez la requête ci-dessous et collez-la dans ChatGPT, Gemini ou Claude :",
     "copyPrompt": "Copier la requête prête",
-    "openIn": "Ouvrir dans :"
+    "openIn": "Ouvrir dans :",
+    "sampleContent": "1) Calculez 3/4 + 1/2. Pour additionner des fractions aux dénominateurs différents, trouvez d'abord le plus petit commun multiple (PPCM).\n\n2) Une classe compte 24 élèves et 1/3 préfère les mathématiques. Combien d'élèves préfèrent les mathématiques ?",
+    "contentTabShort": "Contenu",
+    "copyFailed": "Impossible de copier automatiquement."
   },
   "personas": {
     "title": "Sélectionner une Persona",
@@ -197,7 +200,8 @@
     "unsavedChanges": "Vous avez des modifications non enregistrées",
     "discard": "Annuler",
     "apiKeyPrivacyHint": "Enregistrée uniquement sur votre appareil et jamais partagée.",
-    "historySummary": "{{count}} activité(s) enregistrée(s) sur cet appareil."
+    "historySummary": "{{count}} activité(s) enregistrée(s) sur cet appareil.",
+    "allSaved": "Tout est enregistré"
   },
   "manager": {
     "title": "Bibliothèque de Personas",
@@ -240,7 +244,11 @@
     "confirm": "Confirmer",
     "load": "Ouvrir",
     "deletedToast": "Activité supprimée de l'historique",
-    "undo": "Annuler"
+    "undo": "Annuler",
+    "searchPlaceholder": "Rechercher par personnage, matière ou texte...",
+    "noResults": "Aucune activité ne correspond à votre recherche.",
+    "countLabel": "{{count}} activités enregistrées",
+    "startFirst": "Créer la première adaptation"
   },
   "errors": {
     "aiTimeout": "Délai dépassé : l'IA n'a pas répondu dans les 60 secondes. Veuillez réessayer.",
@@ -308,7 +316,15 @@
     "backToHome": "Retour à l'accueil",
     "backToTop": "Retour en haut",
     "deleteAdaptationOf": "Supprimer l'adaptation de {{persona}}",
-    "deletePersonaNamed": "Supprimer la persona {{name}}"
+    "deletePersonaNamed": "Supprimer la persona {{name}}",
+    "skipToContent": "Aller au contenu principal",
+    "expandSidebar": "Développer la barre latérale",
+    "collapseSidebar": "Réduire la barre latérale",
+    "clearSearch": "Effacer la recherche",
+    "collapsePersonaDetails": "Masquer les détails du personnage",
+    "expandPersonaDetails": "Afficher les détails du personnage",
+    "hideApiKey": "Masquer la clé d'accès",
+    "showApiKey": "Afficher la clé d'accès"
   },
   "exam": {
     "adaptedActivity": "Activité Adaptée",
