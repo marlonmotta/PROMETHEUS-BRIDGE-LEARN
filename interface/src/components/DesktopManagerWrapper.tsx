@@ -61,7 +61,7 @@ export default function ManagerView({
       disabled={importing}
       className="pbl-btn-primary h-10 px-4 text-[13px] disabled:opacity-50"
     >
-      <Icon name="download" size={14} /> {importing ? t("manager.importing") : t("manager.importFile")}
+      <Icon name="upload" size={14} /> {importing ? t("manager.importing") : t("manager.importFile")}
     </button>
   );
 
@@ -70,6 +70,7 @@ export default function ManagerView({
       personas={personas}
       selectedPersona={selectedPersona}
       importTrigger={importTrigger}
+      avatarBase="/avatars"
       onUpdateOnline={() => invoke("update_personas_online")}
       onDeletePersona={(id) => invoke("delete_persona", { id })}
       onPersonasChanged={(p) => setPersonas(p)}
