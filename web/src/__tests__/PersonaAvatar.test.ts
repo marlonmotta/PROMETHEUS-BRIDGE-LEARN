@@ -75,4 +75,9 @@ describe("getInitials", () => {
   it("lida com nome de uma única letra", () => {
     expect(getInitials("A")).toBe("A");
   });
+
+  it("ignora pontuação isolada e parênteses ao extrair iniciais", () => {
+    expect(getInitials("2B — Androide de Combate")).toBe("2A");
+    expect(getInitials("Akuma (Gouki)")).toBe("AG");
+  });
 });
