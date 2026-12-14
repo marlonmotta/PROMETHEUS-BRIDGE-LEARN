@@ -88,18 +88,23 @@ interface I18nContextValue {
   locale: string;
 }
 
-/** Cria a função `t` para um locale específico */
+/** Cria a função `t` para um locale específico com cache O(1) para chaves sem params */
 function createTFunction(locale: string): TFunction {
   const data = LOCALES[locale] || LOCALES[DEFAULT_LOCALE];
+  const cache = new Map<string, string>();
 
   return function t(key: TranslationKey, params?: Record<string, string | number>): string {
-    let text = resolve(data, key);
+    let text = cache.get(key);
+    if (text === undefined) {
+      text = resolve(data, key);
 
-    // Fallback para o locale padrão se a chave não for encontrada
-    if (text === key && locale !== DEFAULT_LOCALE) {
-      const fallbackData = LOCALES[DEFAULT_LOCALE];
-      const fallbackText = resolve(fallbackData, key);
-      if (fallbackText !== key) text = fallbackText;
+      // Fallback para o locale padrão se a chave não for encontrada
+      if (text === key && locale !== DEFAULT_LOCALE) {
+        const fallbackData = LOCALES[DEFAULT_LOCALE];
+        const fallbackText = resolve(fallbackData, key);
+        if (fallbackText !== key) text = fallbackText;
+      }
+      cache.set(key, text);
     }
 
     if (params) {

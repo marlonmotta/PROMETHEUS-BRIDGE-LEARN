@@ -2,14 +2,14 @@
  * @module Sidebar (Web)
  * @description Barra lateral responsiva da versão web.
  *
- * No desktop é fixa, no mobile abre como overlay com botão hamburger.
- * Envolve o SidebarContent compartilhado e adiciona mobile UX
- * (hamburger, overlay, escape, scroll lock) + back link.
+ * - Em telas >= md (768px): fixa com suporte a recolher para icon rail (68px)
+ * - Em mobile (< 768px): top bar dedicada (56px) + drawer deslizante
  */
 
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { type View } from "@pbl/shared/constants";
+import Icon from "@pbl/shared/components/Icon";
 import SidebarContent from "@pbl/shared/components/SidebarContent";
 import { useI18n } from "@pbl/shared/i18n";
 
@@ -27,11 +27,30 @@ export default function Sidebar({
   hasResult: _hasResult,
 }: Props) {
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("pbl_sidebar_collapsed") === "true";
+    } catch {
+      return false;
+    }
+  });
   const { t } = useI18n();
 
   function navigate(v: View) {
     setView(v);
     setOpen(false);
+  }
+
+  function toggleCollapse() {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("pbl_sidebar_collapsed", String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   }
 
   // Close on Escape
@@ -57,26 +76,29 @@ export default function Sidebar({
 
   return (
     <>
-      {/* Mobile hamburger button */}
-      <button
-        onClick={() => setOpen(true)}
-        className="md:hidden fixed top-4 left-4 z-50 w-10 h-10 rounded-full bg-bg-2 border border-border text-txt flex items-center justify-center shadow-lg hover:bg-bg-3 transition-colors cursor-pointer"
-        aria-label={t("a11y.openMenu")}
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          <path d="M3 12h18 M3 6h18 M3 18h18" />
-        </svg>
-      </button>
+      {/* Dedicated mobile top bar — zero overlap on 320px+ */}
+      <div className="md:hidden fixed top-0 left-0 right-0 h-14 z-40 bg-bg-2/95 backdrop-blur-sm border-b border-border flex items-center justify-between px-3 no-print">
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="w-11 h-11 rounded-sm border border-border bg-bg text-txt flex items-center justify-center hover:bg-bg-3 transition-colors cursor-pointer"
+            aria-label={t("a11y.openMenu")}
+            aria-expanded={open}
+          >
+            <Icon name="menu" size={18} />
+          </button>
+          <img
+            src="/app-icon.png"
+            alt=""
+            className="w-7 h-7 rounded-full object-cover"
+          />
+        </div>
+        <span
+          className="w-2 h-2 rounded-full bg-ok"
+          aria-hidden="true"
+        />
+      </div>
 
       {/* Mobile overlay */}
       {open && (
@@ -89,11 +111,11 @@ export default function Sidebar({
       {/* Sidebar */}
       <aside
         className={`
-          bg-bg-2 border-r border-border flex flex-col p-5 px-3 gap-2 no-print
+          bg-bg-2 border-r border-border flex flex-col py-4 px-3 gap-2 no-print shrink-0
           fixed md:sticky z-50 md:z-auto
           top-0 left-0 h-screen
-          w-64 md:w-56 md:min-w-56
-          transition-transform duration-300 ease-in-out
+          transition-[transform,width] duration-200 ease-out
+          w-64 ${collapsed ? "md:w-[68px]" : "md:w-56 lg:w-60"}
           ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
         `}
         role="navigation"
@@ -102,56 +124,35 @@ export default function Sidebar({
         <SidebarContent
           view={view}
           onNavigate={navigate}
+          collapsed={collapsed}
+          onToggleCollapse={toggleCollapse}
           headerSlot={
             <>
               <Link
                 to="/"
-                className="w-7 h-7 flex items-center justify-center rounded-sm text-txt-2 hover:text-accent hover:bg-accent/10 transition-colors shrink-0"
+                className="w-7 h-7 flex items-center justify-center rounded-sm text-txt-2 hover:text-txt hover:bg-bg-3 transition-colors shrink-0"
                 title={t("a11y.backToHome")}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M19 12H5 M12 19l-7-7 7-7" />
-                </svg>
+                <Icon name="arrow-left" size={15} />
               </Link>
               {/* Close button (mobile only) */}
               <button
+                type="button"
                 onClick={() => setOpen(false)}
-                className="md:hidden ml-auto w-8 h-8 flex items-center justify-center rounded-sm text-txt-2 hover:text-txt hover:bg-bg-3 transition-colors cursor-pointer"
+                className="md:hidden order-last ml-auto w-9 h-9 flex items-center justify-center rounded-sm text-txt-2 hover:text-txt hover:bg-bg-3 transition-colors cursor-pointer"
                 aria-label={t("a11y.closeMenu")}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M18 6L6 18 M6 6l12 12" />
-                </svg>
+                <Icon name="x" size={17} />
               </button>
             </>
           }
           statusSlot={
-            <div className="flex items-center gap-2 text-[11px] text-txt-3">
+            <div className="flex items-center gap-2 text-[12px] text-txt-2" title="Web">
               <span
-                className="w-2 h-2 rounded-full inline-block bg-ok shadow-[0_0_6px_#22c55e]"
+                className="w-2 h-2 rounded-full inline-block bg-ok shrink-0"
                 aria-hidden="true"
               />
-              <span>Web</span>
+              <span className={collapsed ? "md:hidden" : ""}>Web</span>
             </div>
           }
         />

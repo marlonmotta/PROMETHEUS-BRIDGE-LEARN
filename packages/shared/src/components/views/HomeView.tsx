@@ -1,14 +1,11 @@
 /**
  * @module HomeView
- * @description Tela inicial (dashboard) da aplicação PBL.
+ * @description Tela inicial da aplicação PBL.
  *
- * Exibe:
- * - Cards de estatísticas (personas disponíveis, adaptações salvas, modo de IA)
- * - Botão para iniciar nova adaptação
- * - Lista do histórico recente (últimas 5 adaptações)
- *
- * Esta view é o ponto de entrada do professor e deve passar rapidamente
- * as informações de contexto e oferecer acesso direto à ação principal.
+ * - Cabeçalho split com ação principal única (+ Nova Adaptação)
+ * - Faixa de métricas unificada com divisores hairline
+ * - Guia visual de 3 passos para novos usuários (quando histórico está vazio)
+ * - Lista acessível de atividades recentes
  */
 
 import { memo } from "react";
@@ -40,85 +37,188 @@ export default memo(function HomeView({
   onDeleteHistory,
 }: Props) {
   const { t } = useI18n();
-  const aiMode = settings.mode === "offline" ? "Ollama" : settings.mode === "manual" ? t("dashboard.aiModeManual") : settings.provider;
+  const aiMode =
+    settings.mode === "offline"
+      ? "Ollama"
+      : settings.mode === "manual"
+        ? t("dashboard.aiModeManual")
+        : settings.provider;
 
-  /** Dados dos cards de estatísticas com IDs estáveis para keys */
+  const modeDotClass =
+    settings.mode === "offline"
+      ? "bg-ok"
+      : settings.mode === "online"
+        ? "bg-accent"
+        : "bg-gold";
+
   const stats = [
-    { id: "personas", value: personaCount, label: t("home.stats.personas") },
-    { id: "history", value: history.length, label: t("home.stats.adaptations") },
-    { id: "ai-mode", value: aiMode, label: t("home.stats.mode") },
+    {
+      id: "personas",
+      value: personaCount,
+      label: t("home.stats.personas"),
+      mono: true,
+    },
+    {
+      id: "history",
+      value: history.length,
+      label: t("home.stats.adaptations"),
+      mono: true,
+    },
+    {
+      id: "ai-mode",
+      value: aiMode,
+      label: t("home.stats.mode"),
+      dot: modeDotClass,
+    },
+  ];
+
+  const guideSteps = [
+    {
+      num: "01",
+      title: t("home.guideStep1Title"),
+      desc: t("home.guideStep1Desc"),
+    },
+    {
+      num: "02",
+      title: t("home.guideStep2Title"),
+      desc: t("home.guideStep2Desc"),
+    },
+    {
+      num: "03",
+      title: t("home.guideStep3Title"),
+      desc: t("home.guideStep3Desc"),
+    },
   ];
 
   return (
-    <section>
-      <div className="mb-8">
-        <h1 className="text-[28px] font-bold text-txt mb-1.5">
-          {t("home.welcome")}
-        </h1>
-        <p className="text-sm text-txt-2">
-          {t("home.subtitle")}
-        </p>
-      </div>
+    <section className="space-y-8">
+      {/* Header split: título + ação principal única */}
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border">
+        <div>
+          <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-[-0.03em] text-txt leading-tight">
+            {t("home.welcome")}
+          </h1>
+          <p className="text-[14px] text-txt-2 mt-1.5 leading-relaxed">
+            {t("home.subtitle")}
+          </p>
+        </div>
 
-      {/* Cards de estatísticas */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+        <button
+          onClick={onNewAdaptation}
+          className="pbl-btn-primary h-11 px-5 text-[14px] w-full sm:w-auto shrink-0"
+        >
+          <Icon name="plus" size={17} />
+          {t("home.newAdaptation")}
+        </button>
+      </header>
+
+      {/* Faixa de status unificada */}
+      <div className="bg-bg-2 border border-border rounded grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border">
         {stats.map((s) => (
-          <div
-            key={s.id}
-            className="bg-bg-2 border border-border rounded p-6 flex flex-col items-center gap-2 hover:border-accent transition-colors"
-          >
-            <span className="text-[32px] font-bold text-accent">{s.value}</span>
-            <span className="text-xs text-txt-2 text-center">{s.label}</span>
+          <div key={s.id} className="px-5 py-4 flex flex-col gap-1">
+            <span className="text-[12px] font-medium text-txt-3">
+              {s.label}
+            </span>
+            <div className="flex items-center gap-2">
+              {s.dot && (
+                <span
+                  aria-hidden="true"
+                  className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`}
+                />
+              )}
+              <span
+                className={`text-[22px] sm:text-[24px] font-semibold tracking-[-0.02em] text-txt leading-tight ${
+                  s.mono ? "font-mono tabular-nums" : ""
+                }`}
+              >
+                {s.value}
+              </span>
+            </div>
           </div>
         ))}
       </div>
 
-      {/* Botão de ação principal */}
-      <button
-        onClick={onNewAdaptation}
-        className="inline-flex items-center gap-2 px-7 py-3.5 rounded-sm bg-accent text-white font-medium text-[15px] hover:bg-accent-2 transition-colors"
-      >
-        <Icon name="plus" size={20} />
-        {t("home.newAdaptation")}
-      </button>
-
-      {/* Histórico recente */}
-      {history.length > 0 && (
-        <>
-          <div className="text-xs text-txt-3 uppercase tracking-wider mt-7 mb-3">
-            {t("home.recentHistory")}
+      {/* Guia de primeiro acesso (3 passos) quando não há histórico */}
+      {history.length === 0 ? (
+        <div className="space-y-4">
+          <h2 className="text-[14px] font-semibold text-txt">
+            {t("home.guideTitle")}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {guideSteps.map((step) => (
+              <div
+                key={step.num}
+                className="bg-bg-2 border border-border rounded p-5 flex flex-col gap-2"
+              >
+                <span className="text-[12px] font-mono text-accent font-medium">
+                  {step.num}
+                </span>
+                <h3 className="text-[14px] font-semibold text-txt leading-snug">
+                  {step.title}
+                </h3>
+                <p className="text-[13px] text-txt-2 leading-relaxed">
+                  {step.desc}
+                </p>
+              </div>
+            ))}
           </div>
-          <div className="flex flex-col gap-2">
+          <p className="text-[13px] text-txt-2 pt-1">
+            {t("home.emptyHistory")}{" "}
+            <strong className="text-txt font-medium">
+              {t("home.newAdaptation")}
+            </strong>
+            !
+          </p>
+        </div>
+      ) : (
+        <div>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-[14px] font-semibold text-txt">
+              {t("home.recentHistory")}
+            </h2>
+            <span className="text-[12px] font-mono text-txt-3 tabular-nums">
+              {Math.min(history.length, 5)} / {history.length}
+            </span>
+          </div>
+
+          <div className="bg-bg-2 border border-border rounded divide-y divide-border overflow-hidden">
             {history.slice(0, 5).map((item, i) => (
               <div
                 key={`${item.date}-${item.persona}-${i}`}
-                className="bg-bg-2 border border-border rounded-sm px-4 py-3.5 flex items-center justify-between gap-3 hover:border-accent hover:bg-bg-3 transition-all"
+                className="group flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 hover:bg-bg-3/70 transition-colors min-w-0"
               >
-                <div
-                  className="cursor-pointer flex-1"
+                <button
+                  type="button"
+                  className="cursor-pointer flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 text-left"
                   onClick={() => onLoadHistory(item)}
                 >
-                  <div className="text-sm font-medium">{item.persona}</div>
-                  <div className="text-xs text-txt-2 mt-0.5">
-                    {item.subject} · {item.date}
+                  <span className="text-[14px] font-medium text-txt truncate">
+                    {item.persona}
+                  </span>
+                  <div className="flex items-center gap-2 flex-wrap text-[12px] text-txt-2">
+                    {item.subject && (
+                      <span className="bg-bg-3 border border-border text-txt-2 text-[12px] px-2 py-0.5 rounded-sm truncate max-w-[180px]">
+                        {item.subject}
+                      </span>
+                    )}
+                    <span className="text-txt-3 font-mono text-[12px] tabular-nums">
+                      {item.date}
+                    </span>
                   </div>
-                </div>
+                </button>
                 <button
+                  type="button"
                   onClick={() => onDeleteHistory(i)}
-                  aria-label={t("a11y.deleteAdaptationOf", { persona: item.persona })}
-                  className="text-[11px] text-danger/60 hover:text-danger transition-colors px-1.5 py-1"
+                  aria-label={t("a11y.deleteAdaptationOf", {
+                    persona: item.persona,
+                  })}
+                  className="text-txt-3 hover:text-danger hover:bg-danger/10 rounded-sm p-2 sm:p-1.5 transition-colors shrink-0"
                 >
-                  <Icon name="x" size={13} />
+                  <Icon name="x" size={14} />
                 </button>
               </div>
             ))}
           </div>
-        </>
-      )}
-      {history.length === 0 && (
-        <div className="mt-8 p-10 text-center text-txt-3 bg-bg-2 border border-dashed border-border rounded">
-          {t("home.emptyHistory")}{" "}
-          <strong>{t("home.newAdaptation")}</strong>!
         </div>
       )}
     </section>

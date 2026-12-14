@@ -74,9 +74,9 @@ export default function ManagerView({
       />
       <button
         onClick={() => fileInputRef.current?.click()}
-        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-sm bg-accent text-white text-[13px] font-medium hover:bg-accent-2 transition-colors"
+        className="pbl-btn-primary h-10 px-4 text-[13px]"
       >
-        <Icon name="download" size={15} /> {t("manager.importFile")}
+        <Icon name="download" size={14} /> {t("manager.importFile")}
       </button>
     </>
   );

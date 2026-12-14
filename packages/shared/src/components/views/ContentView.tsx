@@ -21,6 +21,7 @@ import {
   type Settings,
 } from "@pbl/shared/constants";
 import Icon from "@pbl/shared/components/Icon";
+import Select from "@pbl/shared/components/Select";
 import { useI18n } from "@pbl/shared/i18n";
 
 interface Props {
@@ -107,34 +108,32 @@ export default memo(function ContentView({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
         <div className="flex flex-col gap-1.5 mb-4">
           <label className="text-xs text-txt-2 font-medium">{t("content.subject")}</label>
-          <select
+          <Select
             value={subject}
-            onChange={(e) => onSubjectChange(e.target.value)}
-            className="bg-bg-2 border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-          >
-            <option value="">{t("content.selectSubject")}</option>
-            {Object.entries(getSubjects(t)).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
+            ariaLabel={t("content.subject")}
+            onChange={onSubjectChange}
+            options={[
+              { value: "", label: t("content.selectSubject") },
+              ...Object.entries(getSubjects(t)).map(([k, v]) => ({
+                value: k,
+                label: v,
+              })),
+            ]}
+          />
         </div>
         <div className="flex flex-col gap-1.5 mb-4">
           <label className="text-xs text-txt-2 font-medium">
             {t("content.difficulty")}
           </label>
-          <select
+          <Select
             value={difficulty}
-            onChange={(e) => onDifficultyChange(e.target.value)}
-            className="bg-bg-2 border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-          >
-            {Object.entries(getDifficulties(t)).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
+            ariaLabel={t("content.difficulty")}
+            onChange={onDifficultyChange}
+            options={Object.entries(getDifficulties(t)).map(([k, v]) => ({
+              value: k,
+              label: v,
+            }))}
+          />
         </div>
       </div>
 
@@ -144,35 +143,29 @@ export default memo(function ContentView({
           <label className="text-xs text-txt-2 font-medium">
             {t("content.outputFormat")}
           </label>
-          <select
+          <Select
             value={settings.outputFormat}
-            onChange={(e) => onSettingsChange({ outputFormat: e.target.value })}
-            className="bg-bg-2 border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-          >
-            {Object.entries(getOutputFormats(t)).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
+            ariaLabel={t("content.outputFormat")}
+            onChange={(outputFormat) => onSettingsChange({ outputFormat })}
+            options={Object.entries(getOutputFormats(t)).map(([k, v]) => ({
+              value: k,
+              label: v,
+            }))}
+          />
         </div>
         <div className="flex flex-col gap-1.5">
           <label className="text-xs text-txt-2 font-medium">
             {t("content.outputLanguage")}
           </label>
-          <select
+          <Select
             value={settings.outputLanguage}
-            onChange={(e) =>
-              onSettingsChange({ outputLanguage: e.target.value })
-            }
-            className="bg-bg-2 border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-          >
-            {Object.entries(OUTPUT_LANGUAGES).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
+            ariaLabel={t("content.outputLanguage")}
+            onChange={(outputLanguage) => onSettingsChange({ outputLanguage })}
+            options={Object.entries(OUTPUT_LANGUAGES).map(([k, v]) => ({
+              value: k,
+              label: v,
+            }))}
+          />
         </div>
       </div>
 

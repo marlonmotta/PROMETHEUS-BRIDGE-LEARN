@@ -1,25 +1,20 @@
 /**
  * @module PersonaAvatar
- * @description Componente de avatar de persona com fallback de iniciais.
+ * @description Componente memoizado de avatar de persona com fallback de iniciais.
  *
- * Renderiza a imagem do avatar da persona. Se a imagem falhar ao carregar
- * (404, rede indisponível), exibe um circle com iniciais coloridas geradas
- * a partir do ID da persona (cor determinística via hash).
- *
- * ## Uso
- *
- * ```tsx
- * <PersonaAvatar persona={persona} size={44} base={avatarBase} />
- * ```
+ * Usa `loading="lazy"`, `decoding="async"` e cache em memória de URLs que falharam
+ * para evitar requests 404 repetidos ao alternar filtros/telas.
  */
 
-import { useState } from "react";
+import { memo, useState } from "react";
 import type { Persona } from "@pbl/shared/constants";
+import { idToColor, getInitials } from "./PersonaAvatarUtils";
 
 const AVATAR_BASE_DEFAULT =
   "https://raw.githubusercontent.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/main/personas/avatars";
 
-import { idToColor, getInitials } from "./PersonaAvatarUtils";
+/** Cache em memória para evitar re-tentativas de imagens 404 ao remontar tiles */
+const failedAvatarSrcs = new Set<string>();
 
 interface Props {
   persona: Persona;
@@ -27,20 +22,22 @@ interface Props {
   base?: string;
 }
 
-export default function PersonaAvatar({
+export default memo(function PersonaAvatar({
   persona,
   size = 40,
   base = AVATAR_BASE_DEFAULT,
 }: Props) {
-  const [failed, setFailed] = useState(false);
   const id = persona.meta?.id || "";
   const name = persona.meta?.display_name || "?";
   const src = `${base}/${id}.webp`;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
 
-  if (failed || !id) {
+  const isFailed = !id || failedSrc === src || failedAvatarSrcs.has(src);
+
+  if (isFailed) {
     return (
       <div
-        className="rounded-full flex items-center justify-center font-bold text-white shrink-0 aspect-square"
+        className="rounded-full flex items-center justify-center font-bold text-white shrink-0 aspect-square select-none"
         style={{
           width: size,
           height: size,
@@ -57,10 +54,16 @@ export default function PersonaAvatar({
     <img
       src={src}
       alt={name}
+      width={size}
+      height={size}
       loading="lazy"
-      onError={() => setFailed(true)}
+      decoding="async"
+      onError={() => {
+        failedAvatarSrcs.add(src);
+        setFailedSrc(src);
+      }}
       className="rounded-full object-cover shrink-0 aspect-square"
       style={{ width: size, height: size, minWidth: size, minHeight: size }}
     />
   );
-}
+});

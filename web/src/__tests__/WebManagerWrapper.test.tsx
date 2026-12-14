@@ -82,7 +82,7 @@ describe("WebManagerWrapper", () => {
 
   it("renderiza o trigger de importação com botão", () => {
     render(<ManagerView {...defaultProps} />);
-    expect(screen.getByText("Importar do arquivo")).toBeInTheDocument();
+    expect(screen.getByText("Importar arquivo")).toBeInTheDocument();
   });
 
   it("renderiza input file hidden", () => {

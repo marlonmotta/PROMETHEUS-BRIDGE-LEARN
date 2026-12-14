@@ -4,163 +4,121 @@ import {
   BookOpen,
   Users,
   Heart,
-  Sparkles,
   ArrowRight,
-  ExternalLink,
+  Shield,
 } from "lucide-react";
 
 export default function About() {
   return (
-    <div className="mx-auto max-w-4xl px-6 py-20">
+    <div className="mx-auto max-w-4xl px-6 py-16 md:py-20 space-y-14">
       {/* Header */}
-      <div className="mb-16 animate-fade-up">
-        <h1 className="text-3xl md:text-5xl font-bold text-txt leading-tight">
-          Sobre o{" "}
-          <span className="bg-linear-to-r from-accent to-gold bg-clip-text text-transparent">
-            PBL
-          </span>
+      <header className="pb-8 border-b border-border">
+        <h1 className="text-3xl md:text-5xl font-semibold text-txt tracking-[-0.03em] leading-tight">
+          Sobre o PBL
         </h1>
-        <p className="mt-4 text-lg text-txt-2 leading-relaxed max-w-2xl">
-          PROMETHEUS · BRIDGE · LEARN é uma plataforma open source que usa
-          inteligência artificial para transformar como estudantes se conectam
-          com o conteúdo pedagógico.
+        <p className="mt-4 text-base md:text-lg text-txt-2 leading-relaxed max-w-2xl">
+          PROMETHEUS · BRIDGE · LEARN é um projeto aberto e gratuito que ajuda
+          professores, escolas e famílias a adaptar atividades pedagógicas para
+          o universo de interesse de cada estudante.
         </p>
-      </div>
+      </header>
 
       {/* Filosofia */}
-      <section className="mb-16 animate-fade-up delay-100">
-        <h2 className="text-xl font-bold text-txt mb-4 flex items-center gap-2">
-          <Heart size={20} className="text-accent" />
-          Filosofia
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold text-txt flex items-center gap-2">
+          <Heart size={18} className="text-accent" />
+          Por que criamos o PBL
         </h2>
-        <div className="bg-bg-2 border border-border rounded-lg p-6 hover:border-accent/20 transition-colors">
-          <blockquote className="text-lg text-txt-2 italic border-l-3 border-accent pl-4">
-            "A IA veste a máscara do universo que o aluno ama - e reescreve a
-            educação pelo canal dele."
+        <div className="bg-bg-2 border border-border rounded p-6 space-y-4">
+          <blockquote className="text-base md:text-lg text-txt italic border-l-2 border-accent pl-4">
+            “A IA veste a máscara do universo que o aluno ama — e traduz a
+            educação pelo canal que ele já compreende.”
           </blockquote>
-          <p className="mt-4 text-sm text-txt-2 leading-relaxed">
-            O sistema opera no princípio de que cada estudante tem interesses
-            intensos - seu hiperfoco. Quando a matéria é recontextualizada nesse
-            universo (seja Naruto, Batman, ou Física Quântica), o engajamento e
-            a retenção aumentam drasticamente. Isso é especialmente eficaz para
-            alunos neurodivergentes (TDAH, TEA), mas beneficia todos.
+          <p className="text-[14px] text-txt-2 leading-relaxed">
+            Muitos estudantes — especialmente alunos neurodivergentes (TDAH,
+            autismo, hiperfoco ou deficiência intelectual) — não têm dificuldade
+            com a matéria em si, mas com a forma distante como ela é apresentada.
+            Quando o mesmo conteúdo pedagógico é explicado pelo personagem que
+            eles já gostam, o engajamento e a compreensão mudam completamente.
           </p>
         </div>
       </section>
 
-      {/* Arquitetura */}
-      <section className="mb-16 animate-fade-up delay-200">
-        <h2 className="text-xl font-bold text-txt mb-4 flex items-center gap-2">
-          <BookOpen size={20} className="text-accent" />
-          Arquitetura de 3 Camadas
+      {/* Como o projeto se organiza */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold text-txt flex items-center gap-2">
+          <BookOpen size={18} className="text-accent" />
+          Como funciona na prática
         </h2>
         <div className="grid md:grid-cols-3 gap-4">
           {[
             {
-              icon: <Sparkles size={24} className="text-accent" />,
-              title: "Personas",
-              desc: "JSONs estruturados que definem identidade, voz, pedagogia e o 'Cognitive Bridge' de cada personagem.",
-              gradient: "from-accent/10 to-transparent",
+              title: "Personagens pedagógicos",
+              desc: "Mais de 220 perfis com vocabulário, tom de voz e pontes didáticas pensadas para cada faixa etária.",
             },
             {
-              icon: <BookOpen size={24} className="text-gold" />,
-              title: "Interface",
-              desc: "App web e desktop para professores gerenciarem alunos, personas e geração de conteúdo adaptado.",
-              gradient: "from-gold/10 to-transparent",
+              title: "Feito para qualquer pessoa",
+              desc: "Funciona no navegador ou no computador, com modo gratuito de copiar e colar ou conexão automática com IA.",
             },
             {
-              icon: <ExternalLink size={24} className="text-ok" />,
-              title: "Bridge",
-              desc: "A conexão onde o conteúdo é reescrito por um LLM (Ollama ou APIs Cloud) guiado pelas instruções da Persona.",
-              gradient: "from-ok/10 to-transparent",
+              title: "Privacidade em primeiro lugar",
+              desc: "Suas provas, favoritos e configurações ficam salvos somente no seu dispositivo, sem cadastro obrigatório.",
             },
-          ].map((layer) => (
+          ].map((item) => (
             <div
-              key={layer.title}
-              className="group bg-bg-2 border border-border rounded-lg p-5 hover:border-accent/20 hover:-translate-y-1 transition-all duration-300"
+              key={item.title}
+              className="bg-bg-2 border border-border rounded p-5 space-y-2"
             >
-              <div
-                className={`w-10 h-10 rounded-sm bg-linear-to-br ${layer.gradient} flex items-center justify-center mb-3 group-hover:scale-110 transition-transform`}
-              >
-                {layer.icon}
-              </div>
-              <h3 className="text-sm font-semibold text-txt mb-1.5 group-hover:text-accent transition-colors">
-                {layer.title}
+              <h3 className="text-[15px] font-semibold text-txt">
+                {item.title}
               </h3>
-              <p className="text-xs text-txt-2 leading-relaxed">{layer.desc}</p>
+              <p className="text-[13px] text-txt-2 leading-relaxed">
+                {item.desc}
+              </p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* Tech Stack */}
-      <section className="mb-16 animate-fade-up delay-300">
-        <h2 className="text-xl font-bold text-txt mb-4 flex items-center gap-2">
-          <Sparkles size={20} className="text-accent" />
-          Stack Tecnológica
+      {/* Comunidade e Contribuição */}
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold text-txt flex items-center gap-2">
+          <Users size={18} className="text-accent" />
+          Projeto aberto à comunidade
         </h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[
-            { label: "React", detail: "Interface" },
-            { label: "TypeScript", detail: "Tipagem" },
-            { label: "Tauri 2", detail: "Desktop" },
-            { label: "Vite", detail: "Web Build" },
-            { label: "Tailwind", detail: "Estilos" },
-            { label: "Ollama", detail: "IA Local" },
-            { label: "5 APIs Cloud", detail: "IA Online" },
-            { label: "MIT", detail: "Licença" },
-          ].map((tech) => (
-            <div
-              key={tech.label}
-              className="bg-bg-2 border border-border rounded-lg p-3.5 text-center hover:border-accent/20 transition-colors group"
-            >
-              <div className="text-sm font-semibold text-txt group-hover:text-accent transition-colors">
-                {tech.label}
-              </div>
-              <div className="text-[10px] text-txt-3 mt-0.5">{tech.detail}</div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Contribuir */}
-      <section className="mb-16 animate-fade-up delay-400">
-        <h2 className="text-xl font-bold text-txt mb-4 flex items-center gap-2">
-          <Users size={20} className="text-accent" />
-          Contribua
-        </h2>
-        <div className="bg-bg-2 border border-border rounded-lg p-6 hover:border-accent/20 transition-colors">
-          <p className="text-sm text-txt-2 leading-relaxed mb-5">
-            PBL é 100% open source e aceita contribuições de todos os tipos:
-            novas personas, melhorias na interface, traduções, correções de
-            bugs, sugestões de features, ou simplesmente uma ⭐ no GitHub.
+        <div className="bg-bg-2 border border-border rounded p-6 space-y-5">
+          <p className="text-[14px] text-txt-2 leading-relaxed">
+            O PBL é 100% open source sob licença MIT. Educadores podem sugerir
+            novos personagens e melhorias pedagógicas, e desenvolvedores podem
+            contribuir diretamente no repositório.
           </p>
           <div className="flex flex-wrap gap-3">
+            <Link to="/app" className="pbl-btn-primary h-11 px-5 text-[14px]">
+              Experimentar o App
+              <ArrowRight size={15} />
+            </Link>
             <a
               href="https://github.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN"
               target="_blank"
               rel="noopener noreferrer"
-              className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-sm bg-bg-3 border border-border text-txt text-sm font-medium hover:border-accent/30 hover:bg-bg-3 transition-all"
+              className="pbl-btn-secondary h-11 px-5 text-[14px]"
             >
               <Github size={16} />
               Ver no GitHub
-              <ArrowRight
-                size={14}
-                className="group-hover:translate-x-1 transition-transform"
-              />
             </a>
-            <Link
-              to="/app"
-              className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-sm bg-accent text-white text-sm font-medium hover:bg-accent-2 transition-colors"
-            >
-              Experimentar o App
-              <ArrowRight
-                size={14}
-                className="group-hover:translate-x-1 transition-transform"
-              />
-            </Link>
           </div>
         </div>
+      </section>
+
+      {/* Nota técnica discreta */}
+      <section className="pt-4 border-t border-border">
+        <p className="text-xs text-txt-3 flex items-center gap-2 flex-wrap">
+          <Shield size={13} />
+          <span>
+            Construído com React, TypeScript, Tauri e suporte a IA local
+            (Ollama) e nuvem (OpenAI, Gemini, Claude, Groq e OpenRouter).
+          </span>
+        </p>
       </section>
     </div>
   );

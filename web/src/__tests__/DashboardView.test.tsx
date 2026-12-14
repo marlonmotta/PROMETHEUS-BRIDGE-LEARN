@@ -144,7 +144,8 @@ describe("DashboardView", () => {
     const { onSubjectChange } = renderDashboard();
     const subjectSelects = screen.getAllByRole("combobox");
     const subjectSelect = subjectSelects[0];
-    fireEvent.change(subjectSelect, { target: { value: "math" } });
+    fireEvent.click(subjectSelect);
+    fireEvent.click(screen.getByRole("option", { name: "Matemática" }));
     expect(onSubjectChange).toHaveBeenCalledWith("math");
   });
 
@@ -152,7 +153,8 @@ describe("DashboardView", () => {
     const { onDifficultyChange } = renderDashboard();
     const selectElements = screen.getAllByRole("combobox");
     const difficultySelect = selectElements[1];
-    fireEvent.change(difficultySelect, { target: { value: "avancado" } });
+    fireEvent.click(difficultySelect);
+    fireEvent.click(screen.getByRole("option", { name: /Avançado/i }));
     expect(onDifficultyChange).toHaveBeenCalledWith("avancado");
   });
 
@@ -199,7 +201,7 @@ describe("DashboardView", () => {
 
   it("exibe mensagem quando lista de personas está vazia", () => {
     renderDashboard({ personas: [] });
-    expect(screen.getByText(/Nenhuma persona/i)).toBeInTheDocument();
+    expect(screen.getByText(/Nenhum personagem disponível/i)).toBeInTheDocument();
   });
 
   it("botão de copiar resultado está visível", () => {
@@ -209,6 +211,16 @@ describe("DashboardView", () => {
 
   it("exibe placeholder quando não há resultado", () => {
     renderDashboard({ result: "" });
-    expect(screen.getByText(/Selecione uma persona/i)).toBeInTheDocument();
+    expect(screen.getByText(/Selecione um personagem/i)).toBeInTheDocument();
+  });
+
+  it("exibe guia do modo manual quando mode='manual' e há resultado", () => {
+    renderDashboard({
+      settings: { ...defaultSettings, mode: "manual" },
+      result: "Prompt pronto",
+      selectedPersona: persona,
+    });
+    expect(screen.getByText(/Copiar pedido pronto/i)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /ChatGPT/i })).toBeInTheDocument();
   });
 });

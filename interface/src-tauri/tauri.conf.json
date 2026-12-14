@@ -16,13 +16,13 @@
         "title": "PBL - PROMETHEUS · BRIDGE · LEARN",
         "width": 1200,
         "height": 750,
-        "minWidth": 900,
-        "minHeight": 600,
+        "minWidth": 480,
+        "minHeight": 540,
         "center": true
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' http://localhost:11434 https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://openrouter.ai https://api.groq.com https://raw.githubusercontent.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/ https://github.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/; img-src 'self' data:; font-src 'self' data:"
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; connect-src 'self' http://localhost:11434 https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com https://openrouter.ai https://api.groq.com https://raw.githubusercontent.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/ https://github.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/; img-src 'self' data:; font-src 'self' data: https://fonts.gstatic.com"
     }
   },
   "bundle": {

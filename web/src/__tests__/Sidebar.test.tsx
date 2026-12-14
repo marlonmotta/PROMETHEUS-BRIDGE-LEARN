@@ -34,23 +34,23 @@ describe("Sidebar", () => {
 
   it("renderiza os 5 items de navegação", () => {
     renderSidebar();
-    expect(screen.getByText("Home")).toBeInTheDocument();
-    expect(screen.getByText("Personas")).toBeInTheDocument();
+    expect(screen.getByText("Início")).toBeInTheDocument();
+    expect(screen.getByText("Adaptar")).toBeInTheDocument();
     expect(screen.getByText("Histórico")).toBeInTheDocument();
-    expect(screen.getByText("Gerenciador")).toBeInTheDocument();
+    expect(screen.getByText("Biblioteca")).toBeInTheDocument();
     expect(screen.getByText("Configurações")).toBeInTheDocument();
   });
 
   it("marca o item ativo com aria-current='page'", () => {
     renderSidebar({ view: "personas" });
-    const personasBtn = screen.getByText("Personas").closest("button");
-    expect(personasBtn).toHaveAttribute("aria-current", "page");
+    const adaptBtn = screen.getByText("Adaptar").closest("button");
+    expect(adaptBtn).toHaveAttribute("aria-current", "page");
   });
 
   it("chama setView ao clicar num item", () => {
     const setView = vi.fn();
     renderSidebar({ setView });
-    fireEvent.click(screen.getByText("Personas"));
+    fireEvent.click(screen.getByText("Adaptar"));
     expect(setView).toHaveBeenCalledWith("personas");
   });
 
