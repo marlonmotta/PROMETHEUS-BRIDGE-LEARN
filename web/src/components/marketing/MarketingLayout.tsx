@@ -44,7 +44,7 @@ function Header() {
           ))}
           <Link
             to="/app"
-            className="ml-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-sm bg-accent text-white text-sm font-semibold hover:bg-accent-2 transition-colors"
+            className="pbl-btn-primary ml-3 h-10 px-4 text-sm"
           >
             <Sparkles size={14} />
             Acessar App
@@ -81,7 +81,7 @@ function Header() {
           <Link
             to="/app"
             onClick={() => setMenuOpen(false)}
-            className="mt-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-sm bg-accent text-white text-sm font-semibold hover:bg-accent-2 transition-colors"
+            className="pbl-btn-primary mt-1 h-11 px-4 text-sm"
           >
             <Sparkles size={14} />
             Acessar App
