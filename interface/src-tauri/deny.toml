@@ -1,0 +1,54 @@
+[graph]
+all-features = false
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = [
+  # Dependencias transitivas sem patch upstream disponivel em pdf-extract 0.10 / genpdf 0.2 (lopdf)
+  { id = "RUSTSEC-2026-0187", reason = "lopdf transitivo via genpdf/pdf-extract; aguardando release upstream corrigida" },
+  # zip 8.6.0 transitivo exclusivamente via docx-rs 0.4.22 (apenas escrita DOCX; nao usa extract(), ZipStreamReader, AES ou legacy decoders)
+  { id = "RUSTSEC-2026-0367", reason = "zip 8.6.0 transitivo em docx-rs; codigo nao chama ZipArchive::extract()" },
+  { id = "RUSTSEC-2026-0368", reason = "zip 8.6.0 transitivo em docx-rs; codigo nao chama ZipArchive::extract()" },
+  { id = "RUSTSEC-2026-0369", reason = "zip 8.6.0 transitivo em docx-rs; codigo nao chama ZipArchive::extract()" },
+  { id = "RUSTSEC-2026-0429", reason = "zip 8.6.0 transitivo em docx-rs; codigo nao chama ZipArchive::extract()" },
+  { id = "RUSTSEC-2026-0545", reason = "zip 8.6.0 transitivo em docx-rs; nao processa entradas WinZip AES" },
+  { id = "RUSTSEC-2026-0546", reason = "zip 8.6.0 transitivo em docx-rs; codigo nao chama ZipArchive::extract()" },
+  { id = "RUSTSEC-2026-0547", reason = "zip 8.6.0 transitivo em docx-rs; nao usa decoders legados Shrink/Reduce/Implode" },
+  { id = "RUSTSEC-2026-0548", reason = "zip 8.6.0 transitivo em docx-rs; codigo nao usa ZipStreamReader" },
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "MPL-2.0",
+  "OpenSSL",
+  "Unicode-3.0",
+  "Unicode-DFS-2016",
+  "Zlib",
+  "bzip2-1.0.6",
+]
+
+[licenses.private]
+ignore = true
+
+[bans]
+# A arvore do Tauri 2 contem versoes duplicadas inevitaveis; reporta sem falhar.
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

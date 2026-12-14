@@ -1,0 +1,18 @@
+title = "PBL Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Permite fixtures sinteticas em testes automatizados"
+paths = [
+  '''(^|/)__tests__/''',
+  '''(^|/)e2e/''',
+  '''\.test\.(ts|tsx|js|jsx)$''',
+  '''\.spec\.(ts|tsx|js|jsx)$''',
+]
+regexes = [
+  '''sk-proj-1234567890abcdef''',
+  '''AIzaSyA1234567890abcdef''',
+  '''eyJhbGciOiJIUzI1NiJ9\.secret''',
+]

@@ -138,7 +138,7 @@ fn extract_pdf(path: &str) -> Result<String, String> {
 }
 
 /// Lê uma entrada de arquivo ZIP com limite rígido de bytes descompactados (proteção contra ZIP bomb).
-fn read_zip_entry_bounded(entry: zip::read::ZipFile<'_>) -> Result<String, String> {
+fn read_zip_entry_bounded(entry: impl Read) -> Result<String, String> {
     let mut buf = Vec::new();
     entry
         .take(MAX_XML_ENTRY_BYTES + 1)
