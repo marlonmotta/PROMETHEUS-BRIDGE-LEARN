@@ -11,8 +11,45 @@
 use serde_json::Value;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 use tauri::Manager;
+use tokio::sync::Semaphore;
+
+/// Limite máximo de tamanho de um arquivo/payload JSON de persona (100 KB).
+const MAX_PERSONA_BYTES: usize = 100_000;
+/// Limite máximo de tamanho para download de avatar (5 MB).
+const MAX_AVATAR_BYTES: usize = 5 * 1024 * 1024;
+/// Limite de downloads simultâneos ao atualizar personas online.
+const MAX_CONCURRENT_DOWNLOADS: usize = 16;
+
+/// Valida que uma URL de avatar pertence estritamente ao repositório oficial no GitHub via HTTPS.
+/// Previne SSRF contra hosts internos, metadados de nuvem ou domínios arbitrários.
+fn validate_avatar_url(avatar_url: &str) -> Result<reqwest::Url, String> {
+    let parsed =
+        reqwest::Url::parse(avatar_url).map_err(|_| "URL de avatar inválida".to_string())?;
+
+    if parsed.scheme() != "https" {
+        return Err("Apenas URLs HTTPS são permitidas para avatares".to_string());
+    }
+
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("URL de avatar não pode conter credenciais".to_string());
+    }
+
+    let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
+    let allowed_host = host == "raw.githubusercontent.com" || host == "github.com";
+    if !allowed_host {
+        return Err("Host da URL de avatar não é permitido".to_string());
+    }
+
+    let path = parsed.path();
+    if !path.starts_with("/marlonmotta/PROMETHEUS-BRIDGE-LEARN/") || path.contains("..") {
+        return Err("Caminho da URL de avatar fora do repositório permitido".to_string());
+    }
+
+    Ok(parsed)
+}
 
 /// Retorna o diretório de personas dinâmicas (baixadas ou importadas pelo usuário).
 ///
@@ -112,7 +149,7 @@ pub async fn update_personas_online(app: tauri::AppHandle) -> Result<Vec<Value>,
         "https://raw.githubusercontent.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/main/personas/manifest.json";
 
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(5))
+        .timeout(Duration::from_secs(15))
         .build()
         .map_err(|e| {
             log::error!("[PBL] Erro ao criar cliente HTTP: {e}");
@@ -143,29 +180,59 @@ pub async fn update_personas_online(app: tauri::AppHandle) -> Result<Vec<Value>,
         "https://raw.githubusercontent.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/main/personas/";
     let mut downloaded: Vec<Value> = Vec::new();
 
-    // Coleta tasks de download para execução paralela (P10)
+    // Coleta tasks de download com concorrência limitada para evitar exaustão de sockets
+    let semaphore = Arc::new(Semaphore::new(MAX_CONCURRENT_DOWNLOADS));
     let mut handles: Vec<tokio::task::JoinHandle<Option<(String, String)>>> = Vec::new();
 
     for item in personas_list {
         if let Some(filename) = item.as_str() {
-            let name = filename
-                .split('/')
-                .next_back()
-                .unwrap_or(filename)
-                .to_string();
-            let local_path = dir.join(&name);
+            if filename.contains("..") || filename.starts_with('/') || filename.contains('\\') {
+                log::warn!("[PBL] Nome de arquivo suspeito no manifest ignorado: {filename}");
+                continue;
+            }
+            let raw_name = filename.split('/').next_back().unwrap_or(filename);
+            let stem = raw_name
+                .strip_suffix(".json")
+                .or_else(|| raw_name.strip_suffix(".JSON"))
+                .unwrap_or(raw_name);
+            let Ok(safe_stem) = sanitize_persona_id(stem) else {
+                continue;
+            };
+            let safe_filename = format!("{safe_stem}.json");
+            let local_path = dir.join(&safe_filename);
 
             if !local_path.exists() {
                 let url = format!("{}{}", base, filename);
                 let client = client.clone();
-                let fname = filename.to_string();
+                let sem = Arc::clone(&semaphore);
+                let fname = safe_filename;
 
                 handles.push(tokio::spawn(async move {
+                    let _permit = sem.acquire().await.ok()?;
                     match client.get(&url).send().await {
-                        Ok(resp) => match resp.text().await {
-                            Ok(text) => Some((fname, text)),
-                            Err(_) => None,
-                        },
+                        Ok(resp) if resp.status().is_success() => {
+                            if resp
+                                .content_length()
+                                .is_some_and(|len| len > MAX_PERSONA_BYTES as u64)
+                            {
+                                log::warn!("[PBL] Persona remota {fname} excede 100KB, ignorada");
+                                return None;
+                            }
+                            match resp.text().await {
+                                Ok(text) if text.len() <= MAX_PERSONA_BYTES => Some((fname, text)),
+                                Ok(_) => {
+                                    log::warn!(
+                                        "[PBL] Persona remota {fname} excede 100KB, ignorada"
+                                    );
+                                    None
+                                }
+                                Err(_) => None,
+                            }
+                        }
+                        Ok(resp) => {
+                            log::warn!("[PBL] HTTP {} ao baixar persona {fname}", resp.status());
+                            None
+                        }
                         Err(e) => {
                             log::error!("[PBL] Falha ao baixar persona {fname}: {e}");
                             None
@@ -178,14 +245,15 @@ pub async fn update_personas_online(app: tauri::AppHandle) -> Result<Vec<Value>,
 
     // Aguarda todos os downloads em paralelo
     for handle in handles {
-        if let Ok(Some((filename, text))) = handle.await {
+        if let Ok(Some((_filename, text))) = handle.await {
             if let Ok(json) = serde_json::from_str::<Value>(&text) {
-                let name = filename.split('/').next_back().unwrap_or(&filename);
-                let local_path = dir.join(name);
-                if fs::write(&local_path, &text).is_err() {
-                    log::error!("[PBL] Falha ao salvar persona localmente: {:?}", local_path);
+                if let Ok(safe_id) = validate_persona_json(&json) {
+                    let local_path = dir.join(format!("{safe_id}.json"));
+                    if fs::write(&local_path, &text).is_err() {
+                        log::error!("[PBL] Falha ao salvar persona localmente: {:?}", local_path);
+                    }
+                    downloaded.push(json);
                 }
-                downloaded.push(json);
             }
         }
     }
@@ -298,6 +366,14 @@ pub fn add_persona_from_file(app: tauri::AppHandle, path: String) -> Result<Valu
         return Err("Apenas arquivos .json são aceitos".to_string());
     }
 
+    let metadata = fs::metadata(&path).map_err(|e| {
+        log::error!("[PBL] Erro ao ler metadados do arquivo {path}: {e}");
+        "Não foi possível ler o arquivo selecionado".to_string()
+    })?;
+    if metadata.len() > MAX_PERSONA_BYTES as u64 {
+        return Err("Arquivo da persona excede o limite de 100KB".to_string());
+    }
+
     let content = fs::read_to_string(&path).map_err(|e| {
         log::error!("[PBL] Erro ao ler arquivo {path}: {e}");
         "Não foi possível ler o arquivo selecionado".to_string()
@@ -320,7 +396,7 @@ pub fn add_persona_from_file(app: tauri::AppHandle, path: String) -> Result<Valu
 #[tauri::command]
 pub fn add_persona_from_json(app: tauri::AppHandle, json_str: String) -> Result<Value, String> {
     // Limite de tamanho: 100KB por persona para prevenir DoS
-    if json_str.len() > 100_000 {
+    if json_str.len() > MAX_PERSONA_BYTES {
         return Err("JSON da persona excede o limite de 100KB".to_string());
     }
 
@@ -365,14 +441,16 @@ pub async fn cache_avatar(
     avatar_url: String,
 ) -> Result<String, String> {
     let safe_id = sanitize_persona_id(&persona_id)?;
+    let validated_url = validate_avatar_url(&avatar_url)?;
     let dir = avatars_dir(&app)?;
 
-    // Determina extensão do arquivo a partir da URL
-    let ext = avatar_url
+    // Determina extensão do arquivo a partir do path validado
+    let ext = validated_url
+        .path()
         .rsplit('.')
         .next()
         .and_then(|e| {
-            let e = e.split('?').next().unwrap_or(e).to_lowercase();
+            let e = e.to_lowercase();
             if ["png", "jpg", "jpeg", "webp", "gif", "svg"].contains(&e.as_str()) {
                 Some(e)
             } else {
@@ -389,13 +467,14 @@ pub async fn cache_avatar(
         return Ok(local_path.to_string_lossy().to_string());
     }
 
-    // Download do avatar
+    // Download do avatar com limite rígido de tamanho (sem seguir redirects para hosts externos)
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(15))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .map_err(|e| format!("Erro ao criar cliente HTTP: {e}"))?;
 
-    let resp = client.get(&avatar_url).send().await.map_err(|e| {
+    let mut resp = client.get(validated_url).send().await.map_err(|e| {
         log::error!("[PBL] Erro ao baixar avatar {safe_id}: {e}");
         format!("Falha ao baixar avatar: {e}")
     })?;
@@ -404,10 +483,23 @@ pub async fn cache_avatar(
         return Err(format!("HTTP {} ao baixar avatar", resp.status()));
     }
 
-    let bytes = resp.bytes().await.map_err(|e| {
+    if resp
+        .content_length()
+        .is_some_and(|len| len > MAX_AVATAR_BYTES as u64)
+    {
+        return Err("Avatar excede o limite máximo de 5MB".to_string());
+    }
+
+    let mut bytes = Vec::new();
+    while let Some(chunk) = resp.chunk().await.map_err(|e| {
         log::error!("[PBL] Erro ao ler bytes do avatar {safe_id}: {e}");
         format!("Falha ao ler dados do avatar: {e}")
-    })?;
+    })? {
+        if bytes.len().saturating_add(chunk.len()) > MAX_AVATAR_BYTES {
+            return Err("Avatar excede o limite máximo de 5MB".to_string());
+        }
+        bytes.extend_from_slice(&chunk);
+    }
 
     // Salva no cache local
     fs::write(&local_path, &bytes).map_err(|e| {
@@ -547,6 +639,29 @@ mod tests {
     #[test]
     fn add_json_aceita_payload_dentro_do_limite() {
         let ok_json = serde_json::to_string(&make_valid_json()).unwrap();
-        assert!(ok_json.len() <= 100_000);
+        assert!(ok_json.len() <= MAX_PERSONA_BYTES);
+    }
+
+    // ── validate_avatar_url (SSRF guard) ──
+
+    #[test]
+    fn validate_avatar_url_aceita_repositorio_oficial() {
+        let url = "https://raw.githubusercontent.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/main/personas/avatars/goku.webp";
+        assert!(validate_avatar_url(url).is_ok());
+    }
+
+    #[test]
+    fn validate_avatar_url_rejeita_http_e_hosts_arbitrarios() {
+        assert!(validate_avatar_url("http://169.254.169.254/latest/meta-data/").is_err());
+        assert!(validate_avatar_url("http://127.0.0.1:8080/avatar.png").is_err());
+        assert!(validate_avatar_url("https://evil.example.com/goku.png").is_err());
+        assert!(validate_avatar_url(
+            "https://raw.githubusercontent.com/outro-usuario/repo/main/a.png"
+        )
+        .is_err());
+        assert!(validate_avatar_url(
+            "https://raw.githubusercontent.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/main/../../outro/a.png"
+        )
+        .is_err());
     }
 }

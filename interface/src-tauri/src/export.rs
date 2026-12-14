@@ -35,6 +35,7 @@ fn validate_export_path(path: &str, format: &str) -> Result<(), String> {
                 .map_err(|_| "Diretório de destino inválido ou inexistente.".to_string())?;
 
             let canon_str = canonical_parent.to_string_lossy().to_lowercase();
+            let normalized_canon = canon_str.strip_prefix(r"\\?\").unwrap_or(&canon_str);
 
             // Deny-list: bloqueia diretórios de sistema conhecidos
             let blocked = [
@@ -50,13 +51,13 @@ fn validate_export_path(path: &str, format: &str) -> Result<(), String> {
                 "/sbin/",
                 "/var/",
             ];
-            if blocked.iter().any(|b| canon_str.contains(b)) {
+            if blocked.iter().any(|b| normalized_canon.contains(b)) {
                 return Err("Não é permitido exportar para diretórios de sistema.".to_string());
             }
 
-            // Bloqueia raiz de volume (ex: "C:\" direto)
+            // Bloqueia raiz de volume (ex: "C:\" direto, mesmo após strip de "\\?\")
             #[cfg(target_os = "windows")]
-            if canon_str.len() <= 3 && canon_str.ends_with('\\') {
+            if normalized_canon.len() <= 3 && normalized_canon.ends_with('\\') {
                 return Err("Não é permitido exportar diretamente na raiz do disco.".to_string());
             }
 
@@ -65,10 +66,10 @@ fn validate_export_path(path: &str, format: &str) -> Result<(), String> {
                 std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME"))
             {
                 let user_lower = user_profile.to_lowercase();
-                if !canon_str.starts_with(&user_lower) {
+                if !normalized_canon.starts_with(&user_lower) {
                     log::warn!(
                         "[PBL] Export fora do perfil do usuário: {} (permitido, mas logado)",
-                        canon_str
+                        normalized_canon
                     );
                 }
             }
@@ -122,17 +123,25 @@ fn validate_export_path(path: &str, format: &str) -> Result<(), String> {
 /// Retorna `Err` se o formato não for suportado, a extensão for inválida
 /// ou se a gravação falhar.
 #[tauri::command]
-pub fn export_file(content: String, format: String, path: String) -> Result<(), String> {
-    validate_export_path(&path, &format)?;
+pub async fn export_file(content: String, format: String, path: String) -> Result<(), String> {
+    tokio::task::spawn_blocking(move || export_file_sync(&content, &format, &path))
+        .await
+        .map_err(|e| format!("Erro interno ao exportar arquivo: {e}"))?
+}
 
-    match format.as_str() {
-        "txt" | "md" => fs::write(&path, content).map_err(|e| {
+/// Lógica síncrona de exportação — executada em thread separada via `spawn_blocking`
+/// para não bloquear o loop IPC durante geração de PDF/DOCX.
+fn export_file_sync(content: &str, format: &str, path: &str) -> Result<(), String> {
+    validate_export_path(path, format)?;
+
+    match format {
+        "txt" | "md" => fs::write(path, content).map_err(|e| {
             log::error!("[PBL] Erro ao exportar arquivo: {e}");
             "Não foi possível salvar o arquivo exportado".to_string()
         }),
-        "html" => generate_html(&content, &path),
-        "docx" => generate_docx(&content, &path),
-        "pdf" => generate_pdf(&content, &path),
+        "html" => generate_html(content, path),
+        "docx" => generate_docx(content, path),
+        "pdf" => generate_pdf(content, path),
         _ => Err(format!(
             "Formato '{}' não suportado. Use: txt, html, md, docx ou pdf",
             format
@@ -190,11 +199,13 @@ fn md_inline_to_html(text: &str) -> String {
     result
 }
 
-/// Escapa caracteres HTML especiais
+/// Escapa caracteres HTML especiais (incluindo aspas para segurança em atributos).
 fn html_escape(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
 }
 
 /// Gera HTML formatado a partir do conteúdo Markdown.
@@ -697,8 +708,71 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Mascara tokens e chaves de API que possam ter vazado em mensagens de erro gravadas no log.
+fn redact_sensitive_logs(raw: &str) -> String {
+    let prefixes = [
+        "sk-ant-",
+        "sk-",
+        "AIza",
+        "gsk_",
+        "ghp_",
+        "gho_",
+        "ghs_",
+        "github_pat_",
+    ];
+
+    let mut out = String::with_capacity(raw.len());
+    let mut i = 0;
+    let bytes = raw.as_bytes();
+
+    while i < bytes.len() {
+        // Caso Bearer <token>
+        if raw[i..].starts_with("Bearer ") || raw[i..].starts_with("bearer ") {
+            out.push_str(&raw[i..i + 7]);
+            i += 7;
+            let start = i;
+            while i < bytes.len()
+                && !bytes[i].is_ascii_whitespace()
+                && !matches!(bytes[i], b'"' | b'\'' | b',' | b'}' | b')')
+            {
+                i += 1;
+            }
+            if i - start >= 8 {
+                out.push_str("[REDACTED]");
+            } else {
+                out.push_str(&raw[start..i]);
+            }
+            continue;
+        }
+
+        // Prefixos conhecidos de API keys
+        if let Some(prefix) = prefixes.iter().find(|p| raw[i..].starts_with(**p)) {
+            let token_start = i + prefix.len();
+            let mut token_end = token_start;
+            while token_end < bytes.len()
+                && (bytes[token_end].is_ascii_alphanumeric()
+                    || matches!(bytes[token_end], b'-' | b'_'))
+            {
+                token_end += 1;
+            }
+            if token_end - token_start >= 10 {
+                out.push_str("[REDACTED_KEY]");
+                i = token_end;
+                continue;
+            }
+        }
+
+        // Avança um caractere UTF-8 completo
+        let ch = raw[i..].chars().next().unwrap();
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+
+    out
+}
+
 /// Comando para extrair os logs de erro da aplicação Tauri
-/// Lê o arquivo PBL.log e retorna como string
+/// Lê o arquivo PBL.log e retorna como string com credenciais mascaradas
 #[tauri::command]
 pub fn export_app_logs(app: tauri::AppHandle) -> Result<String, String> {
     use std::fs;
@@ -709,7 +783,9 @@ pub fn export_app_logs(app: tauri::AppHandle) -> Result<String, String> {
             // No Tauri o log format da app padrão assume o nome do projeto + '.log'
             let log_file = log_dir.join("PBL.log");
             if log_file.exists() {
-                fs::read_to_string(&log_file).map_err(|e| format!("Erro ao ler o log: {}", e))
+                fs::read_to_string(&log_file)
+                    .map(|content| redact_sensitive_logs(&content))
+                    .map_err(|e| format!("Erro ao ler o log: {}", e))
             } else {
                 Err("Nenhum log de erro foi gerado ainda.".into())
             }
@@ -780,17 +856,13 @@ mod tests {
         assert!(out.contains("&lt;"), "got: {out}");
     }
 
-    // ── generate_html via export_file ──
+    // ── generate_html via export_file_sync ──
 
     #[test]
     fn html_gerado_contem_heading_h1() {
         let dir = env::temp_dir().join("pbl_test_h1.html");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file(
-            "# Título Principal".to_string(),
-            "html".to_string(),
-            path.clone(),
-        );
+        let result = export_file_sync("# Título Principal", "html", &path);
         assert!(result.is_ok());
         let content = std::fs::read_to_string(&path).unwrap();
         assert!(content.contains("<h1>"), "got: {content}");
@@ -801,11 +873,7 @@ mod tests {
     fn html_gerado_contem_lista_nao_ordenada() {
         let dir = env::temp_dir().join("pbl_test_ul.html");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file(
-            "- Item 1\n- Item 2\n- Item 3".to_string(),
-            "html".to_string(),
-            path.clone(),
-        );
+        let result = export_file_sync("- Item 1\n- Item 2\n- Item 3", "html", &path);
         assert!(result.is_ok());
         let content = std::fs::read_to_string(&path).unwrap();
         assert!(content.contains("<ul>"), "got: {content}");
@@ -817,11 +885,7 @@ mod tests {
     fn html_gerado_contem_blockquote() {
         let dir = env::temp_dir().join("pbl_test_quote.html");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file(
-            "> Citação importante".to_string(),
-            "html".to_string(),
-            path.clone(),
-        );
+        let result = export_file_sync("> Citação importante", "html", &path);
         assert!(result.is_ok());
         let content = std::fs::read_to_string(&path).unwrap();
         assert!(content.contains("<blockquote>"), "got: {content}");
@@ -832,7 +896,7 @@ mod tests {
     fn html_gerado_contem_separador_hr() {
         let dir = env::temp_dir().join("pbl_test_hr.html");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file("---".to_string(), "html".to_string(), path.clone());
+        let result = export_file_sync("---", "html", &path);
         assert!(result.is_ok());
         let content = std::fs::read_to_string(&path).unwrap();
         assert!(content.contains("<hr>"), "got: {content}");
@@ -841,69 +905,69 @@ mod tests {
 
     // ── validate_export_path ──
 
+    fn temp_path(name: &str) -> String {
+        env::temp_dir().join(name).to_str().unwrap().to_string()
+    }
+
     #[test]
     fn valida_extensao_txt_correta() {
-        assert!(validate_export_path("/tmp/teste.txt", "txt").is_ok());
+        assert!(validate_export_path(&temp_path("teste.txt"), "txt").is_ok());
     }
 
     #[test]
     fn valida_extensao_html_com_htm() {
-        assert!(validate_export_path("/tmp/teste.htm", "html").is_ok());
-        assert!(validate_export_path("/tmp/teste.html", "html").is_ok());
+        assert!(validate_export_path(&temp_path("teste.htm"), "html").is_ok());
+        assert!(validate_export_path(&temp_path("teste.html"), "html").is_ok());
     }
 
     #[test]
     fn valida_extensao_md_correta() {
-        assert!(validate_export_path("/tmp/teste.md", "md").is_ok());
+        assert!(validate_export_path(&temp_path("teste.md"), "md").is_ok());
     }
 
     #[test]
     fn valida_extensao_docx_correta() {
-        assert!(validate_export_path("/tmp/teste.docx", "docx").is_ok());
+        assert!(validate_export_path(&temp_path("teste.docx"), "docx").is_ok());
     }
 
     #[test]
     fn rejeita_extensao_incompativel() {
-        let result = validate_export_path("/tmp/teste.exe", "txt");
+        let result = validate_export_path(&temp_path("teste.exe"), "txt");
         assert!(result.is_err());
     }
 
     #[test]
     fn rejeita_path_sem_extensao() {
-        let result = validate_export_path("/tmp/teste", "txt");
+        let result = validate_export_path(&temp_path("teste"), "txt");
         assert!(result.is_err());
     }
 
     #[test]
     fn valida_extensao_pdf_correta() {
-        assert!(validate_export_path("/tmp/teste.pdf", "pdf").is_ok());
+        assert!(validate_export_path(&temp_path("teste.pdf"), "pdf").is_ok());
     }
 
     #[test]
     fn valida_extensao_case_insensitive() {
-        assert!(validate_export_path("/tmp/teste.TXT", "txt").is_ok());
-        assert!(validate_export_path("/tmp/teste.DOCX", "docx").is_ok());
+        assert!(validate_export_path(&temp_path("teste.TXT"), "txt").is_ok());
+        assert!(validate_export_path(&temp_path("teste.DOCX"), "docx").is_ok());
     }
 
     #[test]
     fn rejeita_mismatch_formato_extensao() {
         // Formato txt mas extensão .docx
-        assert!(validate_export_path("/tmp/teste.docx", "txt").is_err());
+        assert!(validate_export_path(&temp_path("teste.docx"), "txt").is_err());
         // Formato docx mas extensão .txt
-        assert!(validate_export_path("/tmp/teste.txt", "docx").is_err());
+        assert!(validate_export_path(&temp_path("teste.txt"), "docx").is_err());
     }
 
-    // ── export_file ──
+    // ── export_file_sync ──
 
     #[test]
     fn exporta_txt_com_sucesso() {
         let dir = env::temp_dir().join("pbl_test_export_txt.txt");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file(
-            "Conteúdo teste".to_string(),
-            "txt".to_string(),
-            path.clone(),
-        );
+        let result = export_file_sync("Conteúdo teste", "txt", &path);
         assert!(result.is_ok());
         let content = fs::read_to_string(&path).unwrap();
         assert_eq!(content, "Conteúdo teste");
@@ -914,11 +978,7 @@ mod tests {
     fn exporta_md_com_sucesso() {
         let dir = env::temp_dir().join("pbl_test_export.md");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file(
-            "# Título\nTexto".to_string(),
-            "md".to_string(),
-            path.clone(),
-        );
+        let result = export_file_sync("# Título\nTexto", "md", &path);
         assert!(result.is_ok());
         let content = fs::read_to_string(&path).unwrap();
         assert!(content.contains("# Título"));
@@ -929,7 +989,7 @@ mod tests {
     fn exporta_html_com_sucesso() {
         let dir = env::temp_dir().join("pbl_test_export.html");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file("<h1>Olá</h1>".to_string(), "html".to_string(), path.clone());
+        let result = export_file_sync("<h1>Olá</h1>", "html", &path);
         assert!(result.is_ok());
         let _ = fs::remove_file(&path);
     }
@@ -938,11 +998,7 @@ mod tests {
     fn exporta_docx_com_sucesso() {
         let dir = env::temp_dir().join("pbl_test_export.docx");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file(
-            "Linha 1\nLinha 2\nLinha 3".to_string(),
-            "docx".to_string(),
-            path.clone(),
-        );
+        let result = export_file_sync("Linha 1\nLinha 2\nLinha 3", "docx", &path);
         assert!(result.is_ok());
         // Verifica que o arquivo existe e tem tamanho > 0
         let metadata = fs::metadata(&path).unwrap();
@@ -952,11 +1008,7 @@ mod tests {
 
     #[test]
     fn rejeita_formato_nao_suportado() {
-        let result = export_file(
-            "teste".to_string(),
-            "xyz".to_string(),
-            "/tmp/teste.xyz".to_string(),
-        );
+        let result = export_file_sync("teste", "xyz", &temp_path("teste.xyz"));
         assert!(result.is_err());
     }
 
@@ -964,10 +1016,10 @@ mod tests {
     fn exporta_pdf_com_sucesso() {
         let dir = env::temp_dir().join("pbl_test_export.pdf");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file(
-            "# Título\n\nTexto normal\n\n**Negrito**\n\n---\n\n## Subtítulo".to_string(),
-            "pdf".to_string(),
-            path.clone(),
+        let result = export_file_sync(
+            "# Título\n\nTexto normal\n\n**Negrito**\n\n---\n\n## Subtítulo",
+            "pdf",
+            &path,
         );
         assert!(result.is_ok());
         let metadata = fs::metadata(&path).unwrap();
@@ -991,10 +1043,10 @@ mod tests {
     fn html_gerado_contem_headings_hierarquicos() {
         let dir = env::temp_dir().join("pbl_test_hierarchy.html");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file(
-            "# H1\n## H2\n### H3\n#### H4\n##### H5\n###### H6".to_string(),
-            "html".to_string(),
-            path.clone(),
+        let result = export_file_sync(
+            "# H1\n## H2\n### H3\n#### H4\n##### H5\n###### H6",
+            "html",
+            &path,
         );
         assert!(result.is_ok());
         let content = std::fs::read_to_string(&path).unwrap();
@@ -1011,11 +1063,7 @@ mod tests {
     fn html_gerado_contem_lista_ordenada() {
         let dir = env::temp_dir().join("pbl_test_ol.html");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file(
-            "1. Primeiro\n2. Segundo".to_string(),
-            "html".to_string(),
-            path.clone(),
-        );
+        let result = export_file_sync("1. Primeiro\n2. Segundo", "html", &path);
         assert!(result.is_ok());
         let content = std::fs::read_to_string(&path).unwrap();
         assert!(content.contains("<ol>"), "got: {content}");
@@ -1029,11 +1077,7 @@ mod tests {
     fn docx_gerado_com_heading_produz_arquivo_valido() {
         let dir = env::temp_dir().join("pbl_test_docx_h1.docx");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file(
-            "# Título Centralizado\n\nTexto normal".to_string(),
-            "docx".to_string(),
-            path.clone(),
-        );
+        let result = export_file_sync("# Título Centralizado\n\nTexto normal", "docx", &path);
         assert!(result.is_ok());
         let metadata = fs::metadata(&path).unwrap();
         assert!(
@@ -1048,11 +1092,7 @@ mod tests {
     fn docx_gerado_com_bold_produz_arquivo_valido() {
         let dir = env::temp_dir().join("pbl_test_docx_bold.docx");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file(
-            "Texto com **negrito** e *itálico*".to_string(),
-            "docx".to_string(),
-            path.clone(),
-        );
+        let result = export_file_sync("Texto com **negrito** e *itálico*", "docx", &path);
         assert!(result.is_ok());
         let metadata = fs::metadata(&path).unwrap();
         assert!(metadata.len() > 100);
@@ -1063,11 +1103,7 @@ mod tests {
     fn docx_gerado_com_quote_produz_arquivo_valido() {
         let dir = env::temp_dir().join("pbl_test_docx_quote.docx");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file(
-            "> Citação com formatação especial".to_string(),
-            "docx".to_string(),
-            path.clone(),
-        );
+        let result = export_file_sync("> Citação com formatação especial", "docx", &path);
         assert!(result.is_ok());
         let metadata = fs::metadata(&path).unwrap();
         assert!(metadata.len() > 100);
@@ -1078,10 +1114,10 @@ mod tests {
     fn docx_gerado_com_unicode_produz_arquivo_valido() {
         let dir = env::temp_dir().join("pbl_test_docx_unicode.docx");
         let path = dir.to_str().unwrap().to_string();
-        let result = export_file(
-            "Conteúdo com acentuação: ação, coração, você".to_string(),
-            "docx".to_string(),
-            path.clone(),
+        let result = export_file_sync(
+            "Conteúdo com acentuação: ação, coração, você",
+            "docx",
+            &path,
         );
         assert!(result.is_ok());
         let metadata = fs::metadata(&path).unwrap();
@@ -1107,6 +1143,34 @@ mod tests {
             let result = validate_export_path("C:\\Program Files\\test.txt", "txt");
             assert!(result.is_err());
         }
+    }
+
+    #[test]
+    fn valida_rejeita_raiz_do_disco_windows() {
+        #[cfg(target_os = "windows")]
+        {
+            let result = validate_export_path("C:\\test.txt", "txt");
+            assert!(result.is_err());
+        }
+    }
+
+    #[test]
+    fn html_escape_escapa_aspas() {
+        assert_eq!(
+            html_escape(r#"title="x" alt='y'"#),
+            "title=&quot;x&quot; alt=&#39;y&#39;"
+        );
+    }
+
+    #[test]
+    fn redact_sensitive_logs_mascara_chaves_e_tokens() {
+        let sample = "Auth failed Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.secret key=sk-proj-1234567890abcdef and AIzaSyA1234567890abcdef";
+        let redacted = redact_sensitive_logs(sample);
+        assert!(!redacted.contains("eyJhbGciOiJIUzI1NiJ9"));
+        assert!(!redacted.contains("sk-proj-1234567890abcdef"));
+        assert!(!redacted.contains("AIzaSyA1234567890abcdef"));
+        assert!(redacted.contains("Bearer [REDACTED]"));
+        assert!(redacted.contains("[REDACTED_KEY]"));
     }
 
     #[test]

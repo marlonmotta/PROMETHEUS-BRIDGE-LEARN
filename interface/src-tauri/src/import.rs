@@ -18,6 +18,12 @@ use std::path::Path;
 
 /// Extensões de arquivo aceitas para importação.
 const VALID_IMPORT_EXTENSIONS: &[&str] = &["pdf", "docx", "odt", "txt", "md"];
+/// Limite máximo para arquivos de texto puro (5 MB).
+const MAX_TEXT_FILE_BYTES: u64 = 5 * 1024 * 1024;
+/// Limite máximo para documentos binários (PDF, DOCX, ODT: 25 MB).
+const MAX_DOC_FILE_BYTES: u64 = 25 * 1024 * 1024;
+/// Limite máximo para XML descompactado dentro de ZIP (10 MB — proteção contra ZIP bomb).
+const MAX_XML_ENTRY_BYTES: u64 = 10 * 1024 * 1024;
 
 /// Importa um arquivo e extrai seu conteúdo textual.
 ///
@@ -56,8 +62,23 @@ fn import_file_sync(path: &str) -> Result<String, String> {
 
     if !VALID_IMPORT_EXTENSIONS.contains(&ext.as_str()) {
         return Err(format!(
-            "Formato '{}' não suportado para importação. Use: pdf, docx, txt ou md",
+            "Formato '{}' não suportado para importação. Use: pdf, docx, odt, txt ou md",
             ext
+        ));
+    }
+
+    let metadata = fs::metadata(file_path).map_err(|e| {
+        log::error!("[PBL] Erro ao ler metadados do arquivo: {e}");
+        "Não foi possível acessar o arquivo selecionado".to_string()
+    })?;
+    let max_bytes = match ext.as_str() {
+        "txt" | "md" => MAX_TEXT_FILE_BYTES,
+        _ => MAX_DOC_FILE_BYTES,
+    };
+    if metadata.len() > max_bytes {
+        return Err(format!(
+            "O arquivo excede o tamanho máximo permitido ({} MB).",
+            max_bytes / (1024 * 1024)
         ));
     }
 
@@ -116,13 +137,66 @@ fn extract_pdf(path: &str) -> Result<String, String> {
     Ok(cleaned)
 }
 
+/// Lê uma entrada de arquivo ZIP com limite rígido de bytes descompactados (proteção contra ZIP bomb).
+fn read_zip_entry_bounded(entry: zip::read::ZipFile<'_>) -> Result<String, String> {
+    let mut buf = Vec::new();
+    entry
+        .take(MAX_XML_ENTRY_BYTES + 1)
+        .read_to_end(&mut buf)
+        .map_err(|e| {
+            log::error!("[PBL] Erro ao ler entrada ZIP: {e}");
+            "Não foi possível ler o conteúdo interno do documento".to_string()
+        })?;
+    if buf.len() as u64 > MAX_XML_ENTRY_BYTES {
+        return Err(
+            "O conteúdo interno do documento excede o limite de segurança (10 MB).".to_string(),
+        );
+    }
+    Ok(String::from_utf8_lossy(&buf).into_owned())
+}
+
+/// Decodifica entidades XML comuns (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&#...;`).
+fn decode_xml_entities(input: &str) -> String {
+    if !input.contains('&') {
+        return input.to_string();
+    }
+
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    while let Some(amp) = rest.find('&') {
+        out.push_str(&rest[..amp]);
+        let after = &rest[amp + 1..];
+        if let Some(semi) = after.find(';') {
+            let entity = &after[..semi];
+            let decoded: Option<char> = match entity {
+                "amp" => Some('&'),
+                "lt" => Some('<'),
+                "gt" => Some('>'),
+                "quot" => Some('"'),
+                "apos" => Some('\''),
+                s if s.starts_with("#x") || s.starts_with("#X") => u32::from_str_radix(&s[2..], 16)
+                    .ok()
+                    .and_then(char::from_u32),
+                s if s.starts_with('#') => s[1..].parse::<u32>().ok().and_then(char::from_u32),
+                _ => None,
+            };
+            if let Some(ch) = decoded {
+                out.push(ch);
+                rest = &after[semi + 1..];
+                continue;
+            }
+        }
+        out.push('&');
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Extrai texto de um arquivo ODT (OpenDocument Text).
 ///
 /// ODT é um arquivo ZIP contendo `content.xml`. O texto dos parágrafos
-/// fica dentro de tags `<text:p>` no namespace ODF.
-///
-/// Professores que usam LibreOffice exportam neste formato. A abordagem
-/// é idêntica ao DOCX: ZIP + parse manual das tags de texto.
+/// e títulos fica dentro de tags `<text:p>` e `<text:h>` no namespace ODF.
 fn extract_odt(path: &str) -> Result<String, String> {
     let file = fs::File::open(path).map_err(|e| {
         log::error!("[PBL] Erro ao abrir ODT: {e}");
@@ -134,36 +208,55 @@ fn extract_odt(path: &str) -> Result<String, String> {
         "O arquivo ODT parece estar corrompido".to_string()
     })?;
 
-    let mut xml_content = String::new();
-    {
-        let mut content_xml = archive.by_name("content.xml").map_err(|e| {
+    let xml_content = {
+        let content_xml = archive.by_name("content.xml").map_err(|e| {
             log::error!("[PBL] content.xml não encontrado no ODT: {e}");
             "O arquivo ODT não contém a estrutura esperada".to_string()
         })?;
-        content_xml.read_to_string(&mut xml_content).map_err(|e| {
-            log::error!("[PBL] Erro ao ler content.xml do ODT: {e}");
-            "Não foi possível ler o conteúdo do ODT".to_string()
-        })?;
-    }
+        read_zip_entry_bounded(content_xml)?
+    };
 
-    // Extrai texto das tags <text:p> (parágrafos ODF)
-    // ODF usa namespace text: mas o parser simples de substring captura bem
+    // Extrai texto das tags <text:p> e <text:h> em ordem de documento
     let mut paragraphs: Vec<String> = Vec::new();
     let mut remaining = xml_content.as_str();
 
-    while let Some(start) = remaining.find("<text:p") {
-        // Avança até o fechamento da tag de abertura
+    while !remaining.is_empty() {
+        let next_p = remaining.find("<text:p");
+        let next_h = remaining.find("<text:h");
+        let (start, tag_name, close_tag) = match (next_p, next_h) {
+            (Some(p), Some(h)) if p <= h => (p, "<text:p", "</text:p>"),
+            (Some(_), Some(h)) => (h, "<text:h", "</text:h>"),
+            (Some(p), None) => (p, "<text:p", "</text:p>"),
+            (None, Some(h)) => (h, "<text:h", "</text:h>"),
+            (None, None) => break,
+        };
+
+        let after_prefix = &remaining[start + tag_name.len()..];
+        let boundary_ok = after_prefix.starts_with('>')
+            || after_prefix.starts_with(' ')
+            || after_prefix.starts_with('\t')
+            || after_prefix.starts_with('/');
+
+        if !boundary_ok {
+            remaining = after_prefix;
+            continue;
+        }
+
         if let Some(tag_end) = remaining[start..].find('>') {
+            let open_tag = &remaining[start..start + tag_end + 1];
             let after_open = &remaining[start + tag_end + 1..];
-            if let Some(close) = after_open.find("</text:p>") {
+            if open_tag.ends_with("/>") {
+                remaining = after_open;
+                continue;
+            }
+            if let Some(close) = after_open.find(close_tag) {
                 let inner = &after_open[..close];
-                // Remove tags XML internas (ex: <text:span>, <text:s>)
-                let text = strip_xml_tags(inner);
+                let text = decode_xml_entities(&strip_xml_tags(inner));
                 let trimmed = text.trim().to_string();
                 if !trimmed.is_empty() {
                     paragraphs.push(trimmed);
                 }
-                remaining = &after_open[close + 9..];
+                remaining = &after_open[close + close_tag.len()..];
             } else {
                 break;
             }
@@ -209,53 +302,50 @@ fn extract_docx(path: &str) -> Result<String, String> {
         "O arquivo DOCX parece estar corrompido".to_string()
     })?;
 
-    let mut xml_content = String::new();
-    {
-        let mut doc_xml = archive.by_name("word/document.xml").map_err(|e| {
+    let xml_content = {
+        let doc_xml = archive.by_name("word/document.xml").map_err(|e| {
             log::error!("[PBL] document.xml não encontrado no DOCX: {e}");
             "O arquivo DOCX não contém a estrutura esperada".to_string()
         })?;
-        doc_xml.read_to_string(&mut xml_content).map_err(|e| {
-            log::error!("[PBL] Erro ao ler document.xml: {e}");
-            "Não foi possível ler o conteúdo do DOCX".to_string()
-        })?;
-    }
+        read_zip_entry_bounded(doc_xml)?
+    };
 
-    // Extrai texto das tags <w:t> e <w:t xml:space="preserve">
-    // Agrupa por parágrafo (<w:p>)
+    // Extrai texto exclusivamente das tags <w:t> agrupadas por parágrafo (<w:p>),
+    // ignorando metadados/campos como <w:instrText> e <w:delText>.
     let mut result = Vec::new();
     let mut current_para = String::new();
 
-    // Parser simples de XML para extrair texto
     let mut in_paragraph = false;
+    let mut in_text_run = false;
     let mut chars = xml_content.as_str();
 
     while let Some(tag_start) = chars.find('<') {
-        // Texto antes da tag (dentro de <w:t>)
         let before = &chars[..tag_start];
-        if in_paragraph && !before.is_empty() {
-            current_para.push_str(before);
+        if in_paragraph && in_text_run && !before.is_empty() {
+            current_para.push_str(&decode_xml_entities(before));
         }
 
         if let Some(tag_end) = chars[tag_start..].find('>') {
             let tag = &chars[tag_start..tag_start + tag_end + 1];
 
-            if tag.starts_with("<w:p ") || tag == "<w:p>" {
+            if (tag.starts_with("<w:p ") || tag == "<w:p>") && !tag.ends_with("/>") {
                 in_paragraph = true;
+                in_text_run = false;
                 current_para.clear();
             } else if tag == "</w:p>" {
                 in_paragraph = false;
+                in_text_run = false;
                 let trimmed = current_para.trim().to_string();
-                if !trimmed.is_empty() {
-                    result.push(trimmed);
-                } else {
-                    result.push(String::new());
-                }
+                result.push(trimmed);
                 current_para.clear();
-            } else if tag.starts_with("<w:t") {
-                // Próximo conteúdo de texto será capturado
+            } else if (tag.starts_with("<w:t ") || tag == "<w:t>") && !tag.ends_with("/>") {
+                in_text_run = true;
             } else if tag == "</w:t>" {
-                // Fim do texto - pode haver mais <w:t> no mesmo parágrafo
+                in_text_run = false;
+            } else if in_paragraph && (tag.starts_with("<w:tab") && tag.ends_with("/>")) {
+                current_para.push('\t');
+            } else if in_paragraph && (tag.starts_with("<w:br") && tag.ends_with("/>")) {
+                current_para.push('\n');
             }
 
             chars = &chars[tag_start + tag_end + 1..];
@@ -264,9 +354,23 @@ fn extract_docx(path: &str) -> Result<String, String> {
         }
     }
 
-    // Remove linhas vazias consecutivas excessivas
-    let text = result.join("\n");
-    let cleaned: Vec<&str> = text.lines().collect();
+    // Colapsa linhas vazias consecutivas excessivas (máximo 1 linha em branco seguida)
+    let mut cleaned: Vec<String> = Vec::new();
+    let mut prev_empty = true;
+    for line in result {
+        if line.is_empty() {
+            if !prev_empty {
+                cleaned.push(String::new());
+                prev_empty = true;
+            }
+        } else {
+            cleaned.push(line);
+            prev_empty = false;
+        }
+    }
+    while cleaned.last().is_some_and(|l| l.is_empty()) {
+        cleaned.pop();
+    }
 
     Ok(cleaned.join("\n"))
 }
@@ -407,5 +511,71 @@ mod tests {
     fn strip_xml_tags_atributos_sao_removidos() {
         let result = strip_xml_tags(r#"<w:t xml:space="preserve">texto</w:t>"#);
         assert_eq!(result, "texto");
+    }
+
+    #[test]
+    fn decode_xml_entities_decodifica_nomeadas_e_numericas() {
+        assert_eq!(
+            decode_xml_entities("A &amp; B &lt; C &gt; &quot;D&quot; &apos;E&apos; &#65; &#x42;"),
+            "A & B < C > \"D\" 'E' A B"
+        );
+        // Não deve fazer double-unescape
+        assert_eq!(decode_xml_entities("&amp;lt;"), "&lt;");
+    }
+
+    #[test]
+    fn importa_docx_ignora_instr_text_e_decodifica_entidades() {
+        use std::io::Write;
+        let dir = env::temp_dir().join("pbl_test_import_clean.docx");
+        let path = dir.to_str().unwrap().to_string();
+        {
+            let file = fs::File::create(&path).unwrap();
+            let mut zip_writer = zip::ZipWriter::new(file);
+            let options = zip::write::SimpleFileOptions::default();
+            zip_writer.start_file("word/document.xml", options).unwrap();
+            zip_writer
+                .write_all(
+                    r#"<w:document><w:body>
+                        <w:p><w:r><w:instrText>HYPERLINK "https://example.com"</w:instrText></w:r><w:r><w:t>Fração &amp; Proporção</w:t></w:r></w:p>
+                        <w:p></w:p>
+                        <w:p></w:p>
+                        <w:p><w:r><w:delText>removido</w:delText></w:r><w:r><w:t xml:space="preserve">2 &lt; 3</w:t></w:r></w:p>
+                    </w:body></w:document>"#
+                        .as_bytes(),
+                )
+                .unwrap();
+            zip_writer.finish().unwrap();
+        }
+
+        let result = import_file_sync(&path).unwrap();
+        let _ = fs::remove_file(&path);
+        assert_eq!(result, "Fração & Proporção\n\n2 < 3");
+    }
+
+    #[test]
+    fn importa_odt_extrai_titulos_paragrafos_e_entidades() {
+        use std::io::Write;
+        let dir = env::temp_dir().join("pbl_test_import_clean.odt");
+        let path = dir.to_str().unwrap().to_string();
+        {
+            let file = fs::File::create(&path).unwrap();
+            let mut zip_writer = zip::ZipWriter::new(file);
+            let options = zip::write::SimpleFileOptions::default();
+            zip_writer.start_file("content.xml", options).unwrap();
+            zip_writer
+                .write_all(
+                    r#"<office:body><office:text>
+                        <text:h text:outline-level="1">Título &amp; Tema</text:h>
+                        <text:p>Valor: 10 &gt; 5</text:p>
+                    </office:text></office:body>"#
+                        .as_bytes(),
+                )
+                .unwrap();
+            zip_writer.finish().unwrap();
+        }
+
+        let result = import_file_sync(&path).unwrap();
+        let _ = fs::remove_file(&path);
+        assert_eq!(result, "Título & Tema\nValor: 10 > 5");
     }
 }

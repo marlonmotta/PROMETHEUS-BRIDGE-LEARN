@@ -40,6 +40,67 @@ static OLLAMA_CHECK_CLIENT: LazyLock<reqwest::Client> = LazyLock::new(|| {
 static LAST_INVOKE_MS: AtomicU64 = AtomicU64::new(0);
 /// Intervalo mínimo entre chamadas de IA (ms)
 const MIN_INVOKE_INTERVAL_MS: u64 = 3000;
+/// Tamanho máximo de imagem aceita para OCR via Vision (20 MB)
+const MAX_IMAGE_BYTES: u64 = 20 * 1024 * 1024;
+
+/// Valida e normaliza a URL base do servidor Ollama local.
+/// Aceita apenas loopback (`localhost`, `127.0.0.1`, `[::1]`) em HTTP/HTTPS para prevenir SSRF.
+fn resolve_ollama_base_url(ollama_url: Option<&str>) -> Result<String, String> {
+    let raw = ollama_url.map(str::trim).unwrap_or("");
+    if raw.is_empty() {
+        return Ok(OLLAMA_HEALTH_URL.to_string());
+    }
+
+    let parsed = reqwest::Url::parse(raw).map_err(|_| {
+        "URL do Ollama inválida. Use um endereço local como http://localhost:11434".to_string()
+    })?;
+
+    if parsed.scheme() != "http" && parsed.scheme() != "https" {
+        return Err("URL do Ollama deve usar HTTP ou HTTPS".to_string());
+    }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("URL do Ollama não pode conter credenciais".to_string());
+    }
+    if parsed.query().is_some() || parsed.fragment().is_some() {
+        return Err("URL do Ollama não pode conter query string ou fragmento".to_string());
+    }
+
+    let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
+    let is_loopback = matches!(host.as_str(), "localhost" | "127.0.0.1" | "[::1]" | "::1");
+    if !is_loopback {
+        return Err(
+            "Por segurança, a URL do Ollama deve apontar apenas para localhost ou 127.0.0.1"
+                .to_string(),
+        );
+    }
+
+    let normalized_host = if host == "::1" {
+        "[::1]"
+    } else {
+        host.as_str()
+    };
+    let port_part = parsed.port().map(|p| format!(":{p}")).unwrap_or_default();
+    Ok(format!(
+        "{}://{}{}",
+        parsed.scheme(),
+        normalized_host,
+        port_part
+    ))
+}
+
+/// Valida o nome do modelo Gemini antes de interpolar no path da URL da API.
+/// Impede injeção de path traversal, query string ou caracteres especiais.
+fn validate_gemini_model(model: &str) -> Result<(), String> {
+    if model.is_empty()
+        || model.contains("..")
+        || !model
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+    {
+        return Err("Nome de modelo Gemini inválido".to_string());
+    }
+    Ok(())
+}
 
 /// Tenta adquirir permissão para executar uma chamada de IA.
 ///
@@ -87,13 +148,23 @@ pub async fn invoke_ai(
     model: String,
     system_prompt: String,
     user_content: String,
+    ollama_url: Option<String>,
 ) -> Result<String, String> {
     try_acquire_rate_limit()?;
 
     let client = &*AI_CLIENT;
 
     if mode == "offline" || provider == "ollama" {
-        return call_ollama(client, &model, &system_prompt, &user_content, None).await;
+        let base = resolve_ollama_base_url(ollama_url.as_deref())?;
+        let chat_url = format!("{base}/api/chat");
+        return call_ollama(
+            client,
+            &model,
+            &system_prompt,
+            &user_content,
+            Some(&chat_url),
+        )
+        .await;
     }
 
     if provider == "gemini" {
@@ -132,17 +203,16 @@ pub async fn invoke_ai(
     .await
 }
 
-/// Verifica se o servidor Ollama está acessível em `localhost:11434`.
+/// Verifica se o servidor Ollama está acessível no endereço configurado (padrão `localhost:11434`).
 ///
 /// Faz um GET simples com timeout curto (2s) para não travar a UI.
 /// Retorna `true` se o servidor responder, `false` caso contrário.
 #[tauri::command]
-pub async fn check_ollama() -> bool {
-    OLLAMA_CHECK_CLIENT
-        .get(OLLAMA_HEALTH_URL)
-        .send()
-        .await
-        .is_ok()
+pub async fn check_ollama(ollama_url: Option<String>) -> bool {
+    let Ok(base) = resolve_ollama_base_url(ollama_url.as_deref()) else {
+        return false;
+    };
+    OLLAMA_CHECK_CLIENT.get(&base).send().await.is_ok()
 }
 
 // ─── Endpoints dos provedores (P4: centralizados como constantes) ────────────
@@ -234,10 +304,11 @@ async fn call_gemini(
     base_url: Option<&str>,
 ) -> Result<String, String> {
     let m = if model.is_empty() {
-        "gemini-2.0-flash"
+        "gemini-2.5-flash"
     } else {
         model
     };
+    validate_gemini_model(m)?;
     let url = match base_url {
         Some(u) => format!("{}/{}:generateContent", u, m),
         None => format!("{}/{}:generateContent", GEMINI_BASE_URL, m),
@@ -272,7 +343,7 @@ async fn call_anthropic(
 ) -> Result<String, String> {
     let url = base_url.unwrap_or(ANTHROPIC_URL);
     let m = if model.is_empty() {
-        "claude-3-5-sonnet-20241022"
+        "claude-sonnet-4-6"
     } else {
         model
     };
@@ -337,8 +408,19 @@ pub async fn extract_image_text(
     api_key: String,
     model: String,
     mode: String,
+    ollama_url: Option<String>,
 ) -> Result<String, String> {
     use base64::Engine;
+
+    try_acquire_rate_limit()?;
+
+    let metadata = std::fs::metadata(&path).map_err(|e| {
+        log::error!("[PBL] Erro ao ler metadados da imagem: {e}");
+        "Não foi possível acessar o arquivo de imagem".to_string()
+    })?;
+    if metadata.len() > MAX_IMAGE_BYTES {
+        return Err("A imagem excede o limite máximo de 20MB".to_string());
+    }
 
     let bytes = std::fs::read(&path).map_err(|e| {
         log::error!("[PBL] Erro ao ler imagem: {e}");
@@ -366,7 +448,9 @@ pub async fn extract_image_text(
     let client = &*AI_CLIENT;
 
     if mode == "offline" || provider == "ollama" {
-        call_ollama_vision(client, &model, ocr_prompt, &b64, None).await
+        let base = resolve_ollama_base_url(ollama_url.as_deref())?;
+        let chat_url = format!("{base}/api/chat");
+        call_ollama_vision(client, &model, ocr_prompt, &b64, Some(&chat_url)).await
     } else if provider == "gemini" {
         call_gemini_vision(client, &api_key, &model, ocr_prompt, mime, &b64, None).await
     } else if provider == "anthropic" {
@@ -454,10 +538,11 @@ async fn call_gemini_vision(
     base_url: Option<&str>,
 ) -> Result<String, String> {
     let m = if model.is_empty() {
-        "gemini-2.0-flash"
+        "gemini-2.5-flash"
     } else {
         model
     };
+    validate_gemini_model(m)?;
     let url = match base_url {
         Some(u) => format!("{}/{}:generateContent", u, m),
         None => format!("{}/{}:generateContent", GEMINI_BASE_URL, m),
@@ -498,7 +583,7 @@ async fn call_anthropic_vision(
 ) -> Result<String, String> {
     let url = base_url.unwrap_or(ANTHROPIC_URL);
     let m = if model.is_empty() {
-        "claude-3-5-sonnet-20241022"
+        "claude-sonnet-4-6"
     } else {
         model
     };
@@ -770,7 +855,7 @@ mod tests {
         LAST_INVOKE_MS.store(0, Ordering::SeqCst);
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
-            when.method(POST).path("/gemini-2.0-flash:generateContent");
+            when.method(POST).path("/gemini-2.5-flash:generateContent");
             then.status(200).json_body(serde_json::json!({
                 "candidates": [{ "content": { "parts": [{ "text": "ok" }] } }]
             }));
@@ -881,7 +966,7 @@ mod tests {
         let server = MockServer::start();
         let mock = server.mock(|when, then| {
             when.method(POST)
-                .body_contains(r#""model":"claude-3-5-sonnet-20241022""#);
+                .body_contains(r#""model":"claude-sonnet-4-6""#);
             then.status(200).json_body(serde_json::json!({
                 "content": [{ "text": "ok" }]
             }));
@@ -1221,5 +1306,41 @@ mod tests {
         .await;
         assert!(result.is_ok());
         mock.assert();
+    }
+
+    // ── Validação de URL do Ollama (SSRF guard) e modelo Gemini ────────────
+
+    #[test]
+    fn resolve_ollama_url_aceita_padrao_e_loopback() {
+        assert_eq!(
+            resolve_ollama_base_url(None).unwrap(),
+            "http://localhost:11434"
+        );
+        assert_eq!(
+            resolve_ollama_base_url(Some("http://127.0.0.1:11435/")).unwrap(),
+            "http://127.0.0.1:11435"
+        );
+        assert_eq!(
+            resolve_ollama_base_url(Some("http://[::1]:11434")).unwrap(),
+            "http://[::1]:11434"
+        );
+    }
+
+    #[test]
+    fn resolve_ollama_url_rejeita_hosts_remotos_e_credenciais() {
+        assert!(resolve_ollama_base_url(Some("http://169.254.169.254/latest")).is_err());
+        assert!(resolve_ollama_base_url(Some("https://evil.example.com")).is_err());
+        assert!(resolve_ollama_base_url(Some("http://user:pass@localhost:11434")).is_err());
+        assert!(resolve_ollama_base_url(Some("ftp://localhost:11434")).is_err());
+    }
+
+    #[test]
+    fn validate_gemini_model_rejeita_injecao_de_path() {
+        assert!(validate_gemini_model("gemini-2.5-flash").is_ok());
+        assert!(validate_gemini_model("gemini-2.5-pro").is_ok());
+        assert!(validate_gemini_model("../../evil?x=1").is_err());
+        assert!(validate_gemini_model("gemini/hack").is_err());
+        assert!(validate_gemini_model("gemini#frag").is_err());
+        assert!(validate_gemini_model("").is_err());
     }
 }
