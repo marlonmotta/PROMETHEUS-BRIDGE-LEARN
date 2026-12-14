@@ -1,0 +1,64 @@
+name: Release Please
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    name: Release Please
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      pr-branch: ${{ fromJSON(steps.release.outputs.pr || '{}').headBranchName }}
+      release-created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@v5
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  # Release Please atualiza a versao em Cargo.toml, mas nao regrava Cargo.lock;
+  # este job sincroniza o lockfile no PR de release para manter builds `--locked` verdes.
+  sync-cargo-lock:
+    name: Sync Cargo.lock in release pull request
+    needs: release-please
+    if: needs.release-please.outputs.pr-branch != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release-please.outputs.pr-branch }}
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+
+      - name: Update crate version in Cargo.lock
+        run: |
+          cargo update --manifest-path interface/src-tauri/Cargo.toml --workspace
+          if git diff --quiet interface/src-tauri/Cargo.lock; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "chore(release): sync cargo lockfile"
+          git push
+
+  # Releases criados com GITHUB_TOKEN nao disparam `on: push: tags`;
+  # por isso invocamos release.yml diretamente via workflow_call.
+  packages:
+    name: Release packages
+    needs: release-please
+    if: needs.release-please.outputs.release-created == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.release-please.outputs.tag }}
+    secrets: inherit
