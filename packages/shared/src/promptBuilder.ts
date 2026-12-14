@@ -194,8 +194,15 @@ export function buildPromptPayload(
   const subjectAdaptation =
     persona.pedagogy?.subject_adaptations?.[subject] || "";
 
-  // Mapeia a dificuldade para o nível correspondente na persona
-  const difficultyKey = difficulty in DIFFICULTIES ? difficulty : "simple";
+  // Normaliza aliases pedagógicos (fundamental/medio/avancado -> simple/moderate/advanced)
+  const DIFFICULTY_ALIASES: Record<string, string> = {
+    fundamental: "simple",
+    medio: "moderate",
+    avancado: "advanced",
+  };
+  const normalizedDifficulty = DIFFICULTY_ALIASES[difficulty] ?? difficulty;
+  const difficultyKey =
+    normalizedDifficulty in DIFFICULTIES ? normalizedDifficulty : "simple";
   const difficultyInstruction =
     persona.pedagogy?.difficulty_levels?.[difficultyKey] || "";
 
