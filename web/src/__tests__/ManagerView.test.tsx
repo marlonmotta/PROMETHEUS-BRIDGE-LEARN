@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Testes de componente para ManagerView.
  *
  * Cobre: renderização da lista de personas, estado vazio,
@@ -47,9 +47,9 @@ function renderManager(overrides = {}) {
 }
 
 describe("ManagerView", () => {
-  it("renderiza o título 'Gerenciar Personas'", () => {
+  it("renderiza o título 'Biblioteca de Personas'", () => {
     renderManager();
-    expect(screen.getByRole("heading", { name: /gerenciar personas/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /biblioteca de personas/i })).toBeInTheDocument();
   });
 
   it("exibe mensagem de lista vazia quando não há personas locais", () => {
@@ -68,9 +68,9 @@ describe("ManagerView", () => {
     expect(screen.getByRole("button", { name: /importar/i })).toBeInTheDocument();
   });
 
-  it("exibe botão 'Atualizar do GitHub'", () => {
+  it("exibe botão 'Buscar novas personas'", () => {
     renderManager();
-    expect(screen.getByRole("button", { name: /atualizar do github/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /buscar novas personas/i })).toBeInTheDocument();
   });
 
   it("botão 'Excluir Todas' fica desabilitado com lista vazia", () => {
@@ -79,13 +79,10 @@ describe("ManagerView", () => {
     expect(btn).toBeDisabled();
   });
 
-  it("abre modal de confirmação ao clicar no botão de excluir persona", () => {
+  it("abre modal acessível de confirmação ao clicar no botão de excluir persona", () => {
     renderManager({ personas: [persona1] });
-    const allBtns = screen.getAllByRole("button");
-    const deleteBtn = allBtns.find(
-      (b) => !b.textContent?.match(/importar|atualizar|excluir todas/i)
-    );
-    if (deleteBtn) fireEvent.click(deleteBtn);
+    fireEvent.click(screen.getByLabelText(/excluir persona naruto uzumaki/i));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
     expect(screen.getByText(/excluir persona\?/i)).toBeInTheDocument();
   });
 
@@ -93,14 +90,11 @@ describe("ManagerView", () => {
     const onDeletePersona = vi.fn().mockResolvedValue(undefined);
     renderManager({ personas: [persona1], onDeletePersona });
 
-    const allBtns = screen.getAllByRole("button");
-    const deleteBtn = allBtns.find(
-      (b) => !b.textContent?.match(/importar|atualizar|excluir todas/i)
-    );
-    if (deleteBtn) fireEvent.click(deleteBtn);
+    fireEvent.click(screen.getByLabelText(/excluir persona naruto uzumaki/i));
 
-    const confirmBtn = screen.getByText(/excluir persona\?/i).parentElement?.parentElement?.querySelectorAll("button");
-    if (confirmBtn && confirmBtn.length > 1) fireEvent.click(confirmBtn[1]);
+    const dialog = screen.getByRole("dialog");
+    const confirmBtn = dialog.querySelectorAll("button")[1];
+    fireEvent.click(confirmBtn);
 
     expect(onDeletePersona).toHaveBeenCalled();
   });
@@ -109,21 +103,17 @@ describe("ManagerView", () => {
     const onDeletePersona = vi.fn().mockResolvedValue(undefined);
     renderManager({ personas: [persona1], onDeletePersona });
 
-    const allBtns = screen.getAllByRole("button");
-    const deleteBtn = allBtns.find(
-      (b) => !b.textContent?.match(/importar|atualizar|excluir todas/i)
-    );
-    if (deleteBtn) fireEvent.click(deleteBtn);
+    fireEvent.click(screen.getByLabelText(/excluir persona naruto uzumaki/i));
 
     fireEvent.click(screen.getByText(/cancelar/i));
     expect(onDeletePersona).not.toHaveBeenCalled();
   });
 
-  it("botão 'Atualizar do GitHub' chama onUpdateOnline", async () => {
+  it("botão 'Buscar novas personas' chama onUpdateOnline", async () => {
     const onUpdateOnline = vi.fn().mockResolvedValue([]);
     renderManager({ onUpdateOnline });
 
-    fireEvent.click(screen.getByRole("button", { name: /atualizar do github/i }));
+    fireEvent.click(screen.getByRole("button", { name: /buscar novas personas/i }));
     expect(onUpdateOnline).toHaveBeenCalledOnce();
   });
 
