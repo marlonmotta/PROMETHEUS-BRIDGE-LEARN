@@ -18,7 +18,6 @@
     "docx": "^9.6.0",
     "jspdf": "^4.2.0",
     "lucide-react": "^0.577.0",
-    "mammoth": "1.11.0",
     "pdfjs-dist": "5.5.207",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

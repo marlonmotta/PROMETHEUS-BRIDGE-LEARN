@@ -10,7 +10,7 @@
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![PT-BR](https://img.shields.io/badge/idioma-PT--BR-green.svg)](#)
 [![Tauri v2](https://img.shields.io/badge/Tauri-v2-blue.svg)](https://v2.tauri.app)
-[![React](https://img.shields.io/badge/React-18-61DAFB.svg)](https://reactjs.org)
+[![React](https://img.shields.io/badge/React-19-61DAFB.svg)](https://react.dev)
 [![Rust](https://img.shields.io/badge/Rust-orange.svg)](https://www.rust-lang.org)
 
 </div>
@@ -199,118 +199,50 @@ PROMETHEUS-BRIDGE-LEARN/
 │           └── types.ts              ← Interface IAppService (contrato das plataformas)
 │
 ├── interface/                ← PLATAFORMA DESKTOP (Tauri 2 + React)
-│   ├── src/components/App.tsx  ← Orchestrator desktop (useReducer + Tauri invoke)
+│   ├── src/App.tsx             ← Orchestrator desktop (useReducer + Tauri invoke)
 │   └── src-tauri/src/
-│       ├── lib.rs                ← Entry point Rust: registra commands, personas embutidas
-│       ├── ai.rs                 ← Bridge para 6 provedores de IA
-│       ├── export.rs             ← Exportação multi-formato + validação de path
-│       ├── import.rs             ← Importação de arquivos (PDF, DOCX, TXT, MD, ODT)
-│       └── personas.rs           ← CRUD de personas + sanitização anti-traversal
+│       ├── lib.rs                ← Entry point Rust: registra commands, 221 personas embutidas
+│       ├── ai.rs                 ← Bridge para 6 provedores de IA + OCR Vision
+│       ├── export.rs             ← Exportação multi-formato (PDF, DOCX, HTML, MD, TXT) + logs
+│       ├── import.rs             ← Importação de arquivos (PDF, DOCX, ODT, TXT, MD)
+│       ├── personas.rs           ← CRUD de personas + sanitização anti-traversal + cache avatar
+│       └── secure_store.rs       ← Armazenamento de API keys no keychain nativo do SO
 │
-├── personas/                 ← Catálogo de personas (JSONs)
-└── .github/workflows/        ← CI (testes + lint) + Release (Tauri bundle + Vercel)
+├── personas/                 ← Catálogo de 221 personas (199 fictícias + 22 reais)
+├── workers/log-reporter/     ← Cloudflare Worker opcional para auto-report anônimo de erros
+└── .github/workflows/        ← CI (lint, typecheck, testes + coverage, Rust) + Release
 ```
 
 ### Fluxo de Dados
 
 ```
-packs/shared imports  ──►  web/  (WebAdapter + WebApp.tsx)  ──►  Vercel CDN
-                      └─►  interface/  (App.tsx + Rust)     ──►  Binário nativo
+packages/shared  ──►  web/        (WebAdapter + WebApp.tsx)  ──►  Vercel CDN
+                 └─►  interface/  (App.tsx + Rust/Tauri 2)   ──►  Binário nativo
 ```
 
 O `packages/shared` tem **zero dependência** de `web/` ou `interface/`.
-Quando as duas plataformas precisam de uma feature nova, a lógica vai em `shared/`,
-e cada plataforma provendo a implementação via `IAppService`.
-
-```
-│   ├── manifest.json                 #    Índice de personas (usado pelo auto-update)
-│   ├── fictional/                    #    44 personas de personagens fictícios
-│   │   ├── goku.json
-│   │   ├── jiraiya-sensei.json
-│   │   ├── batman.json
-│   │   ├── iron-man.json
-│   │   └── ...
-│   ├── real/                         #    2 personas de personalidades reais
-│   │   ├── albert-einstein.json
-│   │   └── sergio-sacani.json
-│   └── templates/                    #    Template base para criar novas personas
-│       └── template.json
-│
-├── profiles/                         # 👤 Perfis cognitivos (expansão futura)
-├── prompts/                          # 📝 Prompts customizados (expansão futura)
-├── questionnaires/                   # 📋 Questionários (expansão futura)
-│
-├── docs/                             # 📚 Documentação complementar
-│   ├── CONTENT-POLICY.md             #    Política de conteúdo das personas
-│   ├── PERSONAS-BACKLOG.md           #    Backlog de personas futuras
-│   └── PERSONAS-CATALOGO.md          #    Catálogo detalhado de personas existentes
-│
-├── interface/                        # 🖥️ Aplicação Tauri (frontend + backend)
-│   ├── src/                          #    Código-fonte do frontend
-│   │   ├── App.tsx                   #    Componente raiz (estado global)
-│   │   ├── main.tsx                  #    Entry point (ErrorBoundary + StrictMode)
-│   │   ├── index.css                 #    Design system CSS (Tailwind + custom)
-│   │   ├── lib/                      #    Módulos utilitários
-│   │   │   ├── constants.ts          #    Tipos, disciplinas, modelos, configurações
-│   │   │   ├── promptBuilder.ts      #    Montagem de prompts (formato + idioma + persona)
-│   │   │   ├── tauri.ts              #    Wrapper seguro para invoke() do Tauri
-│   │   │   └── __tests__/            #    Testes unitários dos módulos
-│   │   ├── components/               #    Componentes React da interface
-│   │   │   ├── Sidebar.tsx           #    Navegação lateral com status Ollama
-│   │   │   ├── HomeView.tsx          #    Tela inicial com histórico recente
-│   │   │   ├── PersonasView.tsx      #    Catálogo de personas (busca + filtro)
-│   │   │   ├── ContentView.tsx       #    Input + formato de saída + idioma
-│   │   │   ├── ResultView.tsx        #    Resultado da IA + exportação + template PDF
-│   │   │   ├── ManagerView.tsx       #    Importação/gestão de personas
-│   │   │   ├── SettingsView.tsx      #    Configurações (IA, provedor, modelo)
-│   │   │   ├── ErrorBoundary.tsx     #    Captura global de erros React
-│   │   │   ├── Toast.tsx             #    Sistema de notificações toast
-│   │   │   ├── UpdateChecker.tsx     #    Auto-update via GitHub Releases
-│   │   │   ├── Icon.tsx              #    Ícones SVG reutilizáveis
-│   │   │   └── __tests__/            #    Testes de componentes
-│   │   └── test/
-│   │       └── setup.ts              #    Setup global (mocks Tauri)
-│   │
-│   ├── src-tauri/                    #    Backend Rust (Tauri v2)
-│   │   ├── src/
-│   │   │   ├── lib.rs                #    Entry point + 23 personas embutidas
-│   │   │   ├── main.rs               #    Bootstrap do processo
-│   │   │   ├── personas.rs           #    CRUD de personas + sanitização anti-traversal
-│   │   │   ├── ai.rs                 #    Bridge para 6 provedores de IA
-│   │   │   ├── export.rs             #    Exportação DOCX/TXT/MD/HTML + validação de path
-│   │   │   └── secure_store.rs       #    Armazenamento seguro de API keys
-│   │   ├── Cargo.toml                #    Dependências Rust
-│   │   └── capabilities/
-│   │       └── default.json          #    Permissões do Tauri (CSP, ACL)
-│   │
-│   ├── vitest.config.ts              #    Configuração de testes
-│   ├── vite.config.ts                #    Configuração do Vite (dev server)
-│   ├── tsconfig.json                 #    Configuração TypeScript
-│   ├── eslint.config.js              #    Linting (ESLint + Prettier)
-│   ├── tailwind.config.cjs           #    Design system (tokens semânticos)
-│   └── package.json                  #    Dependências e scripts
-│
-├── CONTRIBUTING.md                   # 🤝 Guia de contribuição
-├── README.md                         # 📖 Este arquivo
-└── .gitignore
-```
+Quando as duas plataformas precisam de uma feature nova, a lógica vai em `packages/shared/`,
+e cada plataforma provê sua implementação de infraestrutura (`WebAdapter` vs comandos Rust).
 
 ### Módulos-chave do Backend Rust
 
-| Módulo            | Responsabilidade                                                                                                          |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `personas.rs`     | Carrega personas (embutidas + locais), download do GitHub, importação, exclusão, sanitização de IDs contra path traversal |
-| `ai.rs`           | Bridge unificado para 6 provedores (Ollama, OpenAI, Anthropic, Gemini, OpenRouter, Groq)                                  |
-| `export.rs`       | Exportação multi-formato com DOCX nativo + validação de path contra gravação arbitrária                                   |
-| `secure_store.rs` | Persistência segura de API keys via `tauri-plugin-store` (separada do localStorage)                                       |
+| Módulo            | Responsabilidade                                                                                                             |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `personas.rs`     | Carrega personas (embutidas + locais), atualização online via GitHub, importação, exclusão, sanitização e cache de avatares  |
+| `ai.rs`           | Bridge unificado para 6 provedores (Ollama, OpenAI, Anthropic, Gemini, OpenRouter, Groq), rate limiting e OCR via Vision     |
+| `export.rs`       | Exportação multi-formato (DOCX, PDF, HTML, MD, TXT), validação de path contra diretórios de sistema e exportação de logs     |
+| `import.rs`       | Extração de texto de PDF, DOCX, ODT, TXT e MD com limites de tamanho e proteção contra ZIP bomb                              |
+| `secure_store.rs` | Persistência segura de API keys no keychain nativo do SO (`keyring`), com fallback para `tauri-plugin-store`                 |
 
-### Módulos-chave do Frontend
+### Módulos-chave do Frontend (`packages/shared`)
 
-| Módulo             | Responsabilidade                                                                                  |
-| ------------------ | ------------------------------------------------------------------------------------------------- |
-| `promptBuilder.ts` | Função pura que monta o prompt (persona + conteúdo + disciplina + dificuldade + formato + idioma) |
-| `constants.ts`     | Source of truth para disciplinas, modelos, configurações e tipos TypeScript                       |
-| `tauri.ts`         | Wrapper para `invoke()` com fallback seguro quando Tauri não está disponível                      |
+| Módulo             | Responsabilidade                                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `promptBuilder.ts` | Função pura que monta o prompt (persona + conteúdo + disciplina + dificuldade + formato + idioma)                      |
+| `constants.ts`     | Source of truth para disciplinas, modelos, temas (`dark`/`light`/`system`), configurações e tipos TypeScript           |
+| `appReducer.ts`    | Estado global via `useReducer` + persistência granular em `IStorage`                                                   |
+| `examTemplate.ts`  | Template A4 para impressão de provas e remoção/reaplicação segura de cabeçalhos                                        |
+| `i18n/`            | Internacionalização em 4 idiomas (`pt-BR`, `en`, `es`, `fr`)                                                           |
 
 ---
 
@@ -318,29 +250,28 @@ e cada plataforma provendo a implementação via `IAppService`.
 
 ### Tecnologias do Projeto
 
-| Camada       | Tecnologia                                  | Versão |
-| ------------ | ------------------------------------------- | ------ |
-| **Frontend** | React + TypeScript                          | 18.x   |
-| **Styling**  | Tailwind CSS                                | 3.x    |
-| **Build**    | Vite                                        | 6.x    |
-| **Testes**   | Vitest + React Testing Library              | —      |
-| **Desktop**  | Tauri                                       | 2.x    |
-| **Backend**  | Rust                                        | 1.70+  |
-| **IA Local** | Ollama (opcional)                           | —      |
-| **IA Cloud** | OpenAI, Anthropic, Gemini, Groq, OpenRouter | —      |
+| Camada       | Tecnologia                                  | Versão  |
+| ------------ | ------------------------------------------- | ------- |
+| **Frontend** | React + TypeScript                          | 19.x / 5.x |
+| **Styling**  | Tailwind CSS                                | 4.x     |
+| **Build**    | Vite                                        | 7.x     |
+| **Testes**   | Vitest + React Testing Library + Cargo test | 4.x     |
+| **Desktop**  | Tauri                                       | 2.x     |
+| **Backend**  | Rust                                        | 1.80+   |
+| **IA Local** | Ollama (opcional, desktop)                  | —       |
+| **IA Cloud** | OpenAI, Anthropic, Gemini, Groq, OpenRouter | —       |
 
 ### Pré-requisitos na Máquina
 
-| Ferramenta    | Versão mínima | Comando de verificação  |
-| ------------- | ------------- | ----------------------- |
-| **Node.js**   | 18.x          | `node --version`        |
-| **npm**       | 9.x           | `npm --version`         |
-| **Rust**      | 1.70+         | `rustc --version`       |
-| **Tauri CLI** | 2.x           | `cargo tauri --version` |
+| Ferramenta    | Versão mínima | Comando de verificação |
+| ------------- | ------------- | ---------------------- |
+| **Node.js**   | 20.x (ou 18+) | `node --version`       |
+| **npm**       | 9.x           | `npm --version`        |
+| **Rust**      | 1.80+         | `rustc --version`      |
 
 > **Windows:** Instale o [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) com a carga de trabalho "Desenvolvimento desktop com C++".
 >
-> **Ollama (opcional):** Apenas necessário para modo offline. [Baixe aqui](https://ollama.com).
+> **Ollama (opcional):** Necessário apenas para o modo offline no app desktop. [Baixe aqui](https://ollama.com).
 
 ---
 
@@ -353,87 +284,67 @@ git clone https://github.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN.git
 cd PROMETHEUS-BRIDGE-LEARN
 ```
 
-### 2. Instale as dependências do frontend
+### 2. Instale as dependências (na raiz do monorepo)
 
 ```bash
-cd interface
 npm install
 ```
 
 ### 3. Rode em modo de desenvolvimento
 
 ```bash
-npm run tauri dev
+# Versão Web (Vite na porta 5173)
+npm run dev
+
+# Versão Desktop (Tauri + Vite na porta 1420)
+npm run tauri -w interface -- dev
 ```
 
-> Na primeira execução, o Cargo baixa e compila as dependências Rust (~2 minutos).
-> Após isso, o hot-reload é instantâneo para alterações no frontend.
+> Na primeira execução do desktop, o Cargo baixa e compila as dependências Rust (~2 minutos).
+> Após isso, o hot-reload do frontend é instantâneo.
 
 ### 4. Configure a IA (pela interface)
 
-1. Abra as **Configurações** (ícone de engrenagem na sidebar)
+1. Abra **Configurações → Inteligência Artificial**
 2. Escolha o **modo de IA**:
-   - **Offline**: usa Ollama local (precisa estar rodando)
-   - **Online**: usa um provedor cloud (requer API key)
-   - **Manual**: apenas gera o prompt para copiar/colar
-3. Se escolheu Online, selecione o provedor e insira sua API key
-4. Pronto! Selecione uma persona e gere uma adaptação
+   - **Manual (grátis):** monta o pedido pronto para copiar e colar no ChatGPT, Gemini ou Claude
+   - **Online (Nuvem):** conecta diretamente via sua chave de API (OpenAI, Anthropic, Gemini, Groq ou OpenRouter)
+   - **Local (Offline, desktop):** usa Ollama rodando na sua máquina (URL configurável)
+3. Opcionalmente, ajuste **Tema (Escuro / Claro / Sistema)** e **Idioma (PT-BR, EN, ES, FR)** na aba **Geral**
 
-### 5. Rode os testes
+### 5. Rode os testes, lint e typecheck
 
 ```bash
-# Testes do frontend (Vitest)
+# Typecheck + Lint (todos os workspaces)
+npm run typecheck:shared && npm run typecheck
+npm run lint:shared && npm run lint
+
+# Testes do frontend (web + interface)
 npm test
 
-# Testes do backend (Rust)
-cd src-tauri && cargo test
+# Testes e checks do backend Rust
+cargo fmt --manifest-path interface/src-tauri/Cargo.toml -- --check
+cargo clippy --manifest-path interface/src-tauri/Cargo.toml -- -D warnings
+cargo test --manifest-path interface/src-tauri/Cargo.toml
 ```
 
-### 6. Build de produção (opcional)
+### 6. Build de produção
 
 ```bash
-npm run tauri build
-```
+# Web (saída em web/dist/)
+npm run build
 
-O executável será gerado em `src-tauri/target/release/`.
+# Desktop Tauri (instaladores em interface/src-tauri/target/release/bundle/)
+npm run tauri -w interface -- build
+```
 
 ---
 
 ## 🧩 Personas
 
-O PBL vem com **47 personas embutidas** prontas para uso:
+O PBL inclui **221 personas embutidas** (199 fictícias e 22 personalidades reais), cobrindo animes, games, quadrinhos, cinema, literatura, ciências e história.
 
-### Fictícias (44)
-
-| Persona        | Universo         | Persona           | Universo           |
-| -------------- | ---------------- | ----------------- | ------------------ |
-| Goku           | Dragon Ball      | Jiraiya Sensei    | Naruto             |
-| Kakashi        | Naruto           | Gojo Satoru       | Jujutsu Kaisen     |
-| Tanjiro        | Demon Slayer     | Luffy             | One Piece          |
-| Batman         | DC Comics        | Superman          | DC Comics          |
-| Spider-Man     | Marvel           | Iron Man          | Marvel / MCU       |
-| Ezio Auditore  | Assassin's Creed | Kratos            | God of War         |
-| Link           | Zelda            | Lara Croft        | Tomb Raider        |
-| Mario          | Super Mario      | Luigi             | Super Mario        |
-| Steve          | Minecraft        | Jinx              | Arcane/LoL         |
-| Ainz Ooal Gown | Overlord         | Albedo            | Overlord           |
-| L Lawliet      | Death Note       | Naofumi           | Shield Hero        |
-| Raphtalia      | Shield Hero      | Geralt            | The Witcher        |
-| Thrall         | World of Warcraft| Vol'jin           | World of Warcraft  |
-| Tyrael         | Diablo           | Deckard Cain      | Diablo             |
-| Leon Kennedy   | Resident Evil    | Claire Redfield   | Resident Evil      |
-| Chris Redfield | Resident Evil    | Rebecca Chambers  | Resident Evil      |
-| Tifa Lockhart  | Final Fantasy VII| Aerith            | Final Fantasy VII  |
-| Ash Ketchum    | Pokémon          | Tai Kamiya        | Digimon            |
-
-### Reais (2)
-
-| Persona         | Área                               |
-| --------------- | ---------------------------------- |
-| Albert Einstein | Física / Ciências                  |
-| Sérgio Sacani   | Astronomia / Divulgação científica |
-
-> **Quer criar uma persona?** Consulte o template em `personas/templates/template.json` e o guia em `docs/PERSONAS-CATALOGO.md`.
+Consulte o catálogo completo em [docs/PERSONAS-CATALOGO.md](docs/PERSONAS-CATALOGO.md), o backlog em [docs/PERSONAS-BACKLOG.md](docs/PERSONAS-BACKLOG.md) e o template em `personas/templates/template.json`.
 
 ---
 
@@ -508,9 +419,9 @@ Consulte o [CONTRIBUTING.md](CONTRIBUTING.md) para instruções detalhadas.
 | **2. Core**       | ✅ Concluída | Schema de personas + Jiraiya Sensei (caso validado)                            |
 | **3. Interface**  | ✅ Concluída | App Tauri com React, 6 provedores de IA, exportação multi-formato              |
 | **4. Qualidade**  | ✅ Concluída | Testes automatizados, segurança (CSP, XSS, path traversal), modularização Rust |
-| **5. Expansão**   | 🔜 Próxima   | Mais personas, perfis cognitivos, CI/CD com GitHub Actions                     |
-| **6. Comunidade** | 🔮 Futuro    | Validação com psicólogos, guia pedagógico, tema claro/escuro                   |
-| **7. Rede**       | 🔮 Futuro    | Integração professor ↔ aluno, código de turma, i18n                            |
+| **5. Expansão**   | ✅ Concluída | +220 personas, plataforma Web, CI/CD com GitHub Actions, tema claro/escuro, i18n (4 idiomas) |
+| **6. Comunidade** | 🔜 Próxima   | Perfis cognitivos, validação com psicólogos e guia pedagógico expandido                      |
+| **7. Rede**       | 🔮 Futuro    | Integração professor ↔ aluno e código de turma                                               |
 
 ---
 
