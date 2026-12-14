@@ -17,6 +17,7 @@ interface Props {
   onDeleteHistory: (index: number) => void;
   onClearHistory: () => void;
   onExport?: (content: string, format: string) => void;
+  onNewAdaptation?: () => void;
 }
 
 export default memo(function HistoryView({
@@ -25,6 +26,7 @@ export default memo(function HistoryView({
   onDeleteHistory,
   onClearHistory,
   onExport,
+  onNewAdaptation,
 }: Props) {
   const { t } = useI18n();
   const [confirmClear, setConfirmClear] = useState(false);
@@ -65,6 +67,16 @@ export default memo(function HistoryView({
           <p className="text-[13px] text-txt-2 max-w-sm leading-relaxed">
             {t("history.emptyHint")}
           </p>
+          {onNewAdaptation && (
+            <button
+              type="button"
+              onClick={onNewAdaptation}
+              className="pbl-btn-primary h-10 px-4 text-[13px] mt-5"
+            >
+              <Icon name="plus" size={15} />
+              {t("history.startFirst")}
+            </button>
+          )}
         </div>
       </section>
     );
@@ -77,8 +89,8 @@ export default memo(function HistoryView({
           <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-[-0.03em] text-txt leading-tight">
             {t("history.title")}
           </h1>
-          <p className="text-[13px] text-txt-2 mt-1 font-mono tabular-nums">
-            {history.length}
+          <p className="text-[13px] text-txt-2 mt-1 tabular-nums">
+            {t("history.countLabel", { count: String(history.length) })}
           </p>
         </div>
 
@@ -108,16 +120,16 @@ export default memo(function HistoryView({
               setQuery("");
             }
           }}
-          placeholder={t("dashboard.searchPlaceholder")}
-          aria-label={t("dashboard.searchPlaceholder")}
-          className="w-full h-10 bg-bg-2 border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] pl-10 pr-9 outline-none focus:border-accent transition-colors"
+          placeholder={t("history.searchPlaceholder")}
+          aria-label={t("history.searchPlaceholder")}
+          className="pbl-field w-full h-10 bg-bg-2 border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] pl-10 pr-9"
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery("")}
-            aria-label="Limpar busca"
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-txt-3 hover:text-txt p-1"
+            aria-label={t("a11y.clearSearch")}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded-sm text-txt-3 hover:text-txt hover:bg-bg-3 transition-colors"
           >
             <Icon name="x" size={13} />
           </button>
@@ -183,8 +195,8 @@ export default memo(function HistoryView({
         ))}
 
         {filtered.length === 0 && (
-          <div className="bg-bg-2 border border-border rounded p-8 text-center text-[13px] text-txt-3">
-            {t("personas.noResults")}
+          <div className="bg-bg-2 border border-border rounded p-8 text-center text-[13px] text-txt-2">
+            {t("history.noResults")}
           </div>
         )}
       </div>

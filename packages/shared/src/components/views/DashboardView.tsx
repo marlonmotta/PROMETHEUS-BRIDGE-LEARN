@@ -32,12 +32,10 @@ import Icon from "@pbl/shared/components/Icon";
 import Select from "@pbl/shared/components/Select";
 import ExportMenu from "@pbl/shared/components/ExportMenu";
 import PersonaAvatar from "@pbl/shared/components/PersonaAvatar";
+import { toast } from "@pbl/shared/components/Toast";
 import { useI18n } from "@pbl/shared/i18n";
 
 marked.setOptions({ breaks: true, gfm: true });
-
-const SAMPLE_CONTENT =
-  "1) Calcule 3/4 + 1/2. Para somar frações com denominadores diferentes, encontre primeiro o mínimo múltiplo comum (MMC).\n\n2) Uma turma tem 24 alunos e 1/3 deles prefere matemática. Quantos alunos preferem matemática?";
 
 const AI_CHAT_LINKS = [
   { name: "ChatGPT", url: "https://chatgpt.com/" },
@@ -215,8 +213,17 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
         setFilterMenuOpen(false);
       }
     }
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setFilterMenuOpen(false);
+      }
+    }
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
   }, [filterMenuOpen]);
 
   const filtered = useMemo(() => {
@@ -315,14 +322,14 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
             }}
             placeholder={t("dashboard.searchPlaceholder")}
             aria-label={t("dashboard.searchPlaceholder")}
-            className="w-full h-10 sm:h-9 bg-bg border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] pl-9 pr-8 outline-none focus:border-accent transition-colors"
+            className="pbl-field w-full h-10 sm:h-9 bg-bg border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] pl-9 pr-8"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch("")}
-              aria-label="Limpar busca"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 text-txt-3 hover:text-txt p-1.5"
+              aria-label={t("a11y.clearSearch")}
+              className="absolute right-1 top-1/2 -translate-y-1/2 w-7 h-7 flex items-center justify-center rounded-sm text-txt-3 hover:text-txt hover:bg-bg-3 transition-colors"
             >
               <Icon name="x" size={12} />
             </button>
@@ -488,8 +495,8 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
                 onClick={() => setDetailsOpen((v) => !v)}
                 aria-label={
                   detailsOpen
-                    ? "Recolher detalhes da persona"
-                    : "Expandir detalhes da persona"
+                    ? t("a11y.collapsePersonaDetails")
+                    : t("a11y.expandPersonaDetails")
                 }
                 className="w-9 h-9 sm:w-8 sm:h-8 rounded-sm border border-border bg-bg text-txt-3 hover:text-txt hover:border-border-strong flex items-center justify-center transition-colors"
               >
@@ -645,11 +652,31 @@ export default memo(function DashboardView({
   }, [result]);
 
   function copyResult() {
-    navigator.clipboard.writeText(result).then(() => {
+    const onSuccess = () => {
       setCopied(true);
       if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
       copiedTimerRef.current = setTimeout(() => setCopied(false), 2000);
-    });
+    };
+
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(result).then(onSuccess).catch(() => {
+        try {
+          const el = document.createElement("textarea");
+          el.value = result;
+          el.style.position = "fixed";
+          el.style.opacity = "0";
+          document.body.appendChild(el);
+          el.select();
+          document.execCommand("copy");
+          document.body.removeChild(el);
+          onSuccess();
+        } catch {
+          toast(t("dashboard.copyFailed"), "error");
+        }
+      });
+    } else {
+      toast(t("dashboard.copyFailed"), "error");
+    }
   }
 
   function handleSave() {
@@ -659,7 +686,7 @@ export default memo(function DashboardView({
 
   function handleTryExample() {
     if (!subject) onSubjectChange("math");
-    onContentChange(SAMPLE_CONTENT);
+    onContentChange(t("dashboard.sampleContent"));
   }
 
   function scrollToRef(ref: React.RefObject<HTMLDivElement | null>) {
@@ -695,7 +722,7 @@ export default memo(function DashboardView({
             onClick={() => scrollToRef(editorPanelRef)}
             className="h-9 px-2.5 rounded-[6px] text-[12px] font-medium text-txt-2 hover:text-txt hover:bg-bg-3 transition-colors shrink-0"
           >
-            {t("dashboard.contentLabel").split(" ")[0]}
+            {t("dashboard.contentTabShort")}
           </button>
           <button
             type="button"
@@ -876,7 +903,7 @@ export default memo(function DashboardView({
                     }
                   }}
                   placeholder={t("dashboard.contentPlaceholder")}
-                  className="w-full h-36 lg:h-auto lg:flex-1 min-h-[84px] bg-bg border border-border rounded-sm text-txt placeholder:text-txt-3 text-[14px] sm:text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors resize-none leading-relaxed"
+                  className="pbl-field w-full h-36 lg:h-auto lg:flex-1 min-h-[84px] bg-bg border border-border rounded-sm text-txt placeholder:text-txt-3 text-[14px] sm:text-[13px] px-3.5 py-2.5 resize-none leading-relaxed"
                 />
               </div>
 
@@ -901,8 +928,8 @@ export default memo(function DashboardView({
                       </>
                     ) : (
                       <>
-                        <Icon name="sparkles" size={16} />
                         <span>{t("dashboard.adaptButton")}</span>
+                        <Icon name="arrow-right" size={15} />
                         {canGenerate && (
                           <kbd className="hidden sm:inline-block ml-1 text-[11px] font-mono px-1.5 py-0.5 rounded bg-black/15 text-current/80">
                             Ctrl↵
