@@ -123,25 +123,25 @@ export default function UpdateChecker() {
     contentLengthRef.current > 0 ? Math.min((progress / contentLengthRef.current) * 100, 100) : 0;
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 bg-bg-2 border border-border rounded p-4 shadow-[0_8px_32px_rgba(0,0,0,0.4)] max-w-xs">
+    <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 bg-bg-2 border border-border rounded p-4 shadow-[0_8px_24px_rgba(0,0,0,0.35)] sm:max-w-xs">
       {status === "available" && (
         <div>
-          <div className="text-sm font-semibold mb-1.5 flex items-center gap-1.5">
+          <div className="text-sm font-semibold mb-1.5 flex items-center gap-1.5 text-txt">
             <Icon name="download" size={15} className="text-accent" /> {t("update.newVersion")}
           </div>
-          <p className="text-[12px] text-txt-2 mb-3">
+          <p className="text-[13px] text-txt-2 mb-3">
             {t("update.versionAvailable", { version })}
           </p>
           <div className="flex gap-2">
             <button
               onClick={downloadAndInstall}
-              className="text-[12px] px-3 py-1.5 rounded-sm bg-accent text-white font-medium hover:bg-accent-2 transition-colors"
+              className="pbl-btn-primary text-[12px] px-3 py-1.5"
             >
               {t("update.updateNow")}
             </button>
             <button
               onClick={() => setStatus("idle")}
-              className="text-[12px] px-3 py-1.5 rounded-sm border border-border text-txt-2 hover:bg-bg-3 transition-colors"
+              className="pbl-btn-secondary text-[12px] px-3 py-1.5"
             >
               {t("update.later")}
             </button>
@@ -151,7 +151,7 @@ export default function UpdateChecker() {
 
       {status === "downloading" && (
         <div>
-          <div className="text-sm font-semibold mb-2 flex items-center gap-1.5">
+          <div className="text-sm font-semibold mb-2 flex items-center gap-1.5 text-txt">
             <Icon name="refresh" size={15} className="text-accent animate-spin" /> {t("update.downloading")}
           </div>
           <div className="w-full h-1.5 bg-bg rounded-full overflow-hidden">
@@ -165,13 +165,13 @@ export default function UpdateChecker() {
 
       {status === "ready" && (
         <div>
-          <div className="text-sm font-semibold mb-1.5 flex items-center gap-1.5">
+          <div className="text-sm font-semibold mb-1.5 flex items-center gap-1.5 text-txt">
             <Icon name="check" size={15} className="text-ok" /> {t("update.ready")}
           </div>
-          <p className="text-[12px] text-txt-2 mb-3">{t("update.restartHint")}</p>
+          <p className="text-[13px] text-txt-2 mb-3">{t("update.restartHint")}</p>
           <button
             onClick={relaunch}
-            className="text-[12px] px-3 py-1.5 rounded-sm bg-ok text-white font-medium hover:opacity-90 transition-colors"
+            className="pbl-btn-primary text-[12px] px-3 py-1.5"
           >
             {t("update.restartNow")}
           </button>
@@ -179,7 +179,7 @@ export default function UpdateChecker() {
       )}
 
       {status === "error" && (
-        <div className="text-[12px] text-danger flex items-center gap-1.5">
+        <div className="text-[13px] text-danger flex items-center gap-1.5">
           <Icon name="x" size={14} /> {t("update.error")}
         </div>
       )}

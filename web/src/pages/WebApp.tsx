@@ -32,18 +32,21 @@ import {
   useReducer,
   useEffect,
   useCallback,
+  useMemo,
   useRef,
   useState,
   type RefObject,
 } from "react";
 import { useService } from "@/providers/useService";
-import { SUBJECTS, type HistoryItem } from "@pbl/shared/constants";
+import { SUBJECTS, applyTheme, type HistoryItem, type Persona, type Settings, type View } from "@pbl/shared/constants";
 import { buildPromptPayload } from "@pbl/shared/promptBuilder";
 import { wrapExamContentWithHeader, buildExamHtml } from "@pbl/shared/examTemplate";
 import {
   appReducer,
   createInitialState,
-  persistState,
+  persistSettings,
+  persistHistory,
+  persistFavorites,
 } from "@pbl/shared/appReducer";
 import Sidebar from "@/components/app/Sidebar";
 import HomeView from "@pbl/shared/components/views/HomeView";
@@ -51,7 +54,7 @@ import DashboardView from "@pbl/shared/components/views/DashboardView";
 import HistoryView from "@pbl/shared/components/views/HistoryView";
 import ManagerView from "@/components/app/WebManagerWrapper";
 import SettingsView from "@pbl/shared/components/views/SettingsView";
-import ToastContainer from "@pbl/shared/components/Toast";
+import ToastContainer, { toast } from "@pbl/shared/components/Toast";
 import { useImportFile } from "@/hooks/useImportFile";
 import { I18nProvider, t as tStandalone, useI18n } from "@pbl/shared/i18n";
 
@@ -62,18 +65,34 @@ export default function WebApp() {
     undefined,
     createInitialState,
   );
+  const [loadingPersonas, setLoadingPersonas] = useState(true);
 
   const hasCheckedOnlineRef = useRef(false);
   const mainRef = useRef<HTMLElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  // ── Persistência de estado (settings, history, favorites) ──
+  // ── Persistência granular (evita reserializar history inteiro ao favoritar) ──
   const { settings, history, favorites } = state;
   useEffect(() => {
-    persistState({ settings, history, favorites } as Parameters<
-      typeof persistState
-    >[0]);
-  }, [settings, history, favorites]);
+    persistSettings(settings);
+  }, [settings]);
+  useEffect(() => {
+    persistHistory(history);
+  }, [history]);
+  useEffect(() => {
+    persistFavorites(favorites);
+  }, [favorites]);
+
+  // ── Aplicação do tema visual (escuro / claro / sistema) ──
+  useEffect(() => {
+    const theme = settings.theme ?? "dark";
+    applyTheme(theme);
+    if (theme !== "system" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    const onChange = () => applyTheme("system");
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [settings.theme]);
 
   // ── Inicialização ──
   useEffect(() => {
@@ -100,7 +119,8 @@ export default function WebApp() {
           }
         }
       })
-      .catch((e) => console.warn("[PBL] Falha ao carregar personas:", e));
+      .catch((e) => console.warn("[PBL] Falha ao carregar personas:", e))
+      .finally(() => setLoadingPersonas(false));
 
     service
       .getApiKey()
@@ -127,7 +147,7 @@ export default function WebApp() {
   // ── Handlers ──
 
   const saveSettings = useCallback(
-    (s: typeof state.settings) => {
+    (s: Settings) => {
       dispatch({ type: "SET_SETTINGS", settings: s });
       if (s.apiKey !== undefined) {
         service
@@ -135,8 +155,14 @@ export default function WebApp() {
           .catch((e) => console.warn("[PBL] Falha ao salvar API key:", e));
       }
     },
-    [service, state],
+    [service],
   );
+
+  const handleCancelGenerate = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    dispatch({ type: "SET_GENERATING", generating: false });
+  }, []);
 
   const handleGenerate = useCallback(async () => {
     if (!state.selectedPersona || !state.content) return;
@@ -156,12 +182,15 @@ export default function WebApp() {
       state.settings,
     );
 
-    // Modo manual
+    // Modo manual — entrega pedido completo (identidade + instrução + conteúdo)
     if (state.settings.mode === "manual") {
+      const manualPrompt = payload.systemPrompt
+        ? `${payload.systemPrompt}\n\n---\n\n${payload.rewriteInstruction}`
+        : payload.rewriteInstruction;
       dispatch({
         type: "GENERATION_COMPLETE",
-        result: payload.rewriteInstruction,
-        fullPrompt: payload.rewriteInstruction,
+        result: manualPrompt,
+        fullPrompt: manualPrompt,
       });
       return;
     }
@@ -206,7 +235,9 @@ export default function WebApp() {
     const now = new Date();
     const item: HistoryItem = {
       persona: state.selectedPersona?.meta?.display_name || "",
+      personaId: state.selectedPersona?.meta?.id,
       subject: SUBJECTS[state.subject] || state.subject,
+      subjectKey: state.subject,
       content: state.content,
       result: state.result,
       date:
@@ -220,42 +251,92 @@ export default function WebApp() {
 
   const { handleImportFile } = useImportFile({ settings: state.settings, dispatch });
 
+  // ── Callbacks estáveis (evitam re-render em cascata ao digitar) ──
+  const handleSetView = useCallback((v: View) => dispatch({ type: "SET_VIEW", view: v }), []);
+  const handleNewAdaptation = useCallback(() => dispatch({ type: "SET_VIEW", view: "personas" }), []);
+  const handleSelectPersona = useCallback((p: Persona) => dispatch({ type: "SET_SELECTED_PERSONA", persona: p }), []);
+  const handleToggleFavorite = useCallback((id: string) => dispatch({ type: "TOGGLE_FAVORITE", id }), []);
+  const handleContentChange = useCallback((c: string) => dispatch({ type: "SET_CONTENT", content: c }), []);
+  const handleSubjectChange = useCallback((s: string) => dispatch({ type: "SET_SUBJECT", subject: s }), []);
+  const handleDifficultyChange = useCallback((d: string) => dispatch({ type: "SET_DIFFICULTY", difficulty: d }), []);
+  const handlePatchSettings = useCallback((partial: Partial<Settings>) => dispatch({ type: "PATCH_SETTINGS", partial }), []);
+  const handleLoadHistory = useCallback(
+    (item: HistoryItem) => {
+      const matchedPersona = state.personas.find(
+        (p) =>
+          (item.personaId && p.meta?.id === item.personaId) ||
+          p.meta?.display_name === item.persona,
+      );
+      if (matchedPersona) {
+        dispatch({ type: "SET_SELECTED_PERSONA", persona: matchedPersona });
+      }
+      const matchedSubject =
+        item.subjectKey ||
+        Object.entries(SUBJECTS).find(([, label]) => label === item.subject)?.[0] ||
+        "";
+      if (matchedSubject) {
+        dispatch({ type: "SET_SUBJECT", subject: matchedSubject });
+      }
+      dispatch({ type: "SET_CONTENT", content: item.content });
+      dispatch({ type: "SET_RESULT", result: item.result });
+      dispatch({ type: "SET_VIEW", view: "personas" });
+    },
+    [state.personas],
+  );
+  const handleDeleteHistory = useCallback(
+    (i: number) => {
+      const snapshot = state.history;
+      dispatch({ type: "DELETE_HISTORY", index: i });
+      const locale = state.settings.interfaceLanguage || "pt-BR";
+      toast(tStandalone("history.deletedToast", locale), "info", {
+        label: tStandalone("history.undo", locale),
+        onClick: () => dispatch({ type: "SET_HISTORY", history: snapshot }),
+      });
+    },
+    [state.history, state.settings.interfaceLanguage],
+  );
+  const handleClearHistory = useCallback(() => dispatch({ type: "CLEAR_HISTORY" }), []);
+  const resultSaved = useMemo(
+    () => !!state.result && state.history.some((h) => h.result === state.result),
+    [state.result, state.history],
+  );
+
   return (
     <I18nProvider locale={state.settings.interfaceLanguage}>
       <ToastContainer />
       <Sidebar
         view={state.view}
-        setView={(v) => dispatch({ type: "SET_VIEW", view: v })}
+        setView={handleSetView}
         hasPersona={!!state.selectedPersona}
         hasResult={!!state.result}
       />
       <main
         ref={mainRef}
-        className={`flex-1 p-5 lg:p-10 bg-bg ${
+        className={`flex-1 min-w-0 h-full pt-[72px] md:pt-7 px-4 sm:px-6 lg:px-8 pb-6 bg-bg ${
           state.view === "manager"
-            ? "overflow-hidden"
+            ? "flex flex-col overflow-hidden"
             : state.view === "personas"
-              ? "overflow-y-auto xl:overflow-hidden"
-              : "overflow-y-auto"
+              ? "overflow-x-hidden overflow-y-auto lg:overflow-y-hidden"
+              : "overflow-x-hidden overflow-y-auto"
         }`}
       >
-        <div className={state.view === "personas" ? "" : "max-w-[900px]"}>
+        <div
+          className={
+            state.view === "personas"
+              ? "lg:h-full max-w-[1680px] mx-auto w-full"
+              : state.view === "manager"
+                ? "flex-1 min-h-0 flex flex-col max-w-[980px] mx-auto w-full"
+                : "max-w-[980px] mx-auto w-full"
+          }
+        >
           {state.view === "home" && (
             <HomeView
               personaCount={state.personas.length}
               history={state.history}
               settings={state.settings}
-              onNewAdaptation={() =>
-                dispatch({ type: "SET_VIEW", view: "personas" })
-              }
-              onLoadHistory={(item) => {
-                dispatch({ type: "SET_CONTENT", content: item.content });
-                dispatch({ type: "SET_RESULT", result: item.result });
-                dispatch({ type: "SET_VIEW", view: "personas" });
-              }}
-              onDeleteHistory={(i) =>
-                dispatch({ type: "DELETE_HISTORY", index: i })
-              }
+              onNewAdaptation={handleNewAdaptation}
+              onLoadHistory={handleLoadHistory}
+              onDeleteHistory={handleDeleteHistory}
             />
           )}
           {state.view === "personas" && (
@@ -269,27 +350,17 @@ export default function WebApp() {
               result={state.result}
               generating={state.generating}
               settings={state.settings}
-              onSelectPersona={(p) =>
-                dispatch({ type: "SET_SELECTED_PERSONA", persona: p })
-              }
-              onToggleFavorite={(id) =>
-                dispatch({ type: "TOGGLE_FAVORITE", id })
-              }
-              onContentChange={(c) =>
-                dispatch({ type: "SET_CONTENT", content: c })
-              }
-              onSubjectChange={(s) =>
-                dispatch({ type: "SET_SUBJECT", subject: s })
-              }
-              onDifficultyChange={(d) =>
-                dispatch({ type: "SET_DIFFICULTY", difficulty: d })
-              }
+              loadingPersonas={loadingPersonas}
+              onSelectPersona={handleSelectPersona}
+              onToggleFavorite={handleToggleFavorite}
+              onContentChange={handleContentChange}
+              onSubjectChange={handleSubjectChange}
+              onDifficultyChange={handleDifficultyChange}
+              onSettingsChange={handlePatchSettings}
               onGenerate={handleGenerate}
+              onCancelGenerate={handleCancelGenerate}
               onSaveHistory={handleSaveHistory}
-              resultSaved={
-                !!state.result &&
-                state.history.some((h) => h.result === state.result)
-              }
+              resultSaved={resultSaved}
               onExport={async (format) => {
                 try {
                   const forceExamHtml = format === "pdf" || (state.settings.outputFormat === "exam" && format === "html");
@@ -355,15 +426,9 @@ export default function WebApp() {
           {state.view === "history" && (
             <HistoryView
               history={state.history}
-              onLoadHistory={(item) => {
-                dispatch({ type: "SET_CONTENT", content: item.content });
-                dispatch({ type: "SET_RESULT", result: item.result });
-                dispatch({ type: "SET_VIEW", view: "personas" });
-              }}
-              onDeleteHistory={(i) =>
-                dispatch({ type: "DELETE_HISTORY", index: i })
-              }
-              onClearHistory={() => dispatch({ type: "CLEAR_HISTORY" })}
+              onLoadHistory={handleLoadHistory}
+              onDeleteHistory={handleDeleteHistory}
+              onClearHistory={handleClearHistory}
               onExport={async (content, format) => {
                 try {
                   await service.exportFile(
@@ -401,10 +466,8 @@ export default function WebApp() {
               settings={state.settings}
               onSave={saveSettings}
               history={state.history}
-              onDeleteHistory={(i) =>
-                dispatch({ type: "DELETE_HISTORY", index: i })
-              }
-              onClearHistory={() => dispatch({ type: "CLEAR_HISTORY" })}
+              onDeleteHistory={handleDeleteHistory}
+              onClearHistory={handleClearHistory}
               onDeleteApiKey={() => service.deleteApiKey?.().catch((e: unknown) => console.warn("[PBL] Falha ao limpar API key:", e))}
             />
           )}
@@ -450,7 +513,7 @@ function ScrollToTopButton({
     <button
       onClick={scrollToTop}
       aria-label={t("a11y.backToTop")}
-      className={`fixed bottom-6 right-6 z-40 w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center shadow-lg hover:bg-accent-2 transition-all duration-300 cursor-pointer ${
+      className={`fixed bottom-6 right-6 z-40 w-10 h-10 rounded-full bg-bg-2 border border-border text-txt flex items-center justify-center shadow-[0_6px_20px_rgba(0,0,0,0.35)] hover:bg-bg-3 hover:border-border-strong transition-all duration-200 cursor-pointer ${
         visible
           ? "opacity-100 translate-y-0"
           : "opacity-0 translate-y-4 pointer-events-none"

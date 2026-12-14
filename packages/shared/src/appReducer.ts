@@ -239,6 +239,37 @@ export function appReducer(state: AppState, action: AppAction): AppState {
 
 // ─── Persistência (chamada via useEffect nos orchestrators) ─────────────────
 
+/** Persiste apenas settings (sem apiKey) no storage */
+export function persistSettings(settings: Settings): void {
+  const storage = getStorage();
+  try {
+    const { apiKey: _, ...withoutKey } = settings;
+    storage.set("pbl_settings", JSON.stringify(withoutKey));
+  } catch (e) {
+    console.error("[PBL] Falha ao persistir settings:", e);
+  }
+}
+
+/** Persiste apenas history no storage */
+export function persistHistory(history: HistoryItem[]): void {
+  const storage = getStorage();
+  try {
+    storage.set("pbl_history", JSON.stringify(history));
+  } catch (e) {
+    console.error("[PBL] Falha ao persistir history:", e);
+  }
+}
+
+/** Persiste apenas favorites no storage */
+export function persistFavorites(favorites: Set<string>): void {
+  const storage = getStorage();
+  try {
+    storage.set("pbl_favorites", JSON.stringify([...favorites]));
+  } catch (e) {
+    console.error("[PBL] Falha ao persistir favorites:", e);
+  }
+}
+
 /**
  * Persiste settings, history e favorites no storage configurado.
  *
@@ -246,21 +277,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
  * Isso mantém o reducer puro e compatível com StrictMode.
  */
 export function persistState(state: Pick<AppState, 'settings' | 'history' | 'favorites'>): void {
-  const storage = getStorage();
-  try {
-    const { apiKey: _, ...withoutKey } = state.settings;
-    storage.set("pbl_settings", JSON.stringify(withoutKey));
-  } catch (e) {
-    console.error("[PBL] Falha ao persistir settings:", e);
-  }
-  try {
-    storage.set("pbl_history", JSON.stringify(state.history));
-  } catch (e) {
-    console.error("[PBL] Falha ao persistir history:", e);
-  }
-  try {
-    storage.set("pbl_favorites", JSON.stringify([...state.favorites]));
-  } catch (e) {
-    console.error("[PBL] Falha ao persistir favorites:", e);
-  }
+  persistSettings(state.settings);
+  persistHistory(state.history);
+  persistFavorites(state.favorites);
 }

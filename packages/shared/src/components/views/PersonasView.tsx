@@ -19,6 +19,7 @@
 import { memo, useState, useMemo } from "react";
 import type { Persona } from "@pbl/shared/constants";
 import Icon from "@pbl/shared/components/Icon";
+import Select from "@pbl/shared/components/Select";
 import PersonaAvatar from "@pbl/shared/components/PersonaAvatar";
 import { useI18n } from "@pbl/shared/i18n";
 
@@ -100,26 +101,32 @@ export default memo(function PersonasView({
           placeholder={t("personas.searchPlaceholder")}
           className="flex-1 min-w-0 bg-bg-2 border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
         />
-        <select
-          value={filterCategory}
-          onChange={(e) => setFilterCategory(e.target.value)}
-          className="bg-bg-2 border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-        >
-          <option value="">{t("personas.allCategories")}</option>
-          <option value="fictional">{t("personas.fictional")}</option>
-          <option value="real">{t("personas.real")}</option>
-        </select>
-        <select
-          value={filterAge}
-          onChange={(e) => setFilterAge(e.target.value)}
-          className="bg-bg-2 border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-        >
-          <option value="">{t("personas.allAges")}</option>
-          <option value="6-10">{t("personas.ageYears", { range: "6-10" })}</option>
-          <option value="11-14">{t("personas.ageYears", { range: "11-14" })}</option>
-          <option value="15-18">{t("personas.ageYears", { range: "15-18" })}</option>
-          <option value="18+">{t("personas.agePlus", { age: "18" })}</option>
-        </select>
+        <div className="sm:w-44">
+          <Select
+            value={filterCategory}
+            ariaLabel={t("personas.allCategories")}
+            onChange={setFilterCategory}
+            options={[
+              { value: "", label: t("personas.allCategories") },
+              { value: "fictional", label: t("personas.fictional") },
+              { value: "real", label: t("personas.real") },
+            ]}
+          />
+        </div>
+        <div className="sm:w-44">
+          <Select
+            value={filterAge}
+            ariaLabel={t("personas.allAges")}
+            onChange={setFilterAge}
+            options={[
+              { value: "", label: t("personas.allAges") },
+              { value: "6-10", label: t("personas.ageYears", { range: "6-10" }) },
+              { value: "11-14", label: t("personas.ageYears", { range: "11-14" }) },
+              { value: "15-18", label: t("personas.ageYears", { range: "15-18" }) },
+              { value: "18+", label: t("personas.agePlus", { age: "18" }) },
+            ]}
+          />
+        </div>
         <button
           onClick={() => setFilterFav(!filterFav)}
           className={`text-[13px] px-3.5 py-2.5 rounded-sm border transition-colors ${filterFav ? "bg-gold/20 border-gold text-gold" : "bg-bg-2 border-border text-txt-2 hover:border-accent"}`}
