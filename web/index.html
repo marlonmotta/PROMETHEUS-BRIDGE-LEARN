@@ -7,7 +7,13 @@
       name="description"
       content="PBL - Plataforma educacional que usa IA para adaptar conteúdo pedagógico ao universo do aluno. Personas como Jiraiya, Batman e Goku transformam a aprendizagem."
     />
-    <meta name="theme-color" content="#8b5cf6" />
+    <meta name="theme-color" content="#181817" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..500&display=swap"
+      rel="stylesheet"
+    />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
@@ -30,6 +36,23 @@
 
     <link rel="icon" type="image/png" href="/app-icon.png" />
     <title>PBL - PROMETHEUS · BRIDGE · LEARN</title>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem("pbl_settings");
+          var theme = raw ? JSON.parse(raw).theme : "dark";
+          var resolved =
+            theme === "system"
+              ? window.matchMedia("(prefers-color-scheme: light)").matches
+                ? "light"
+                : "dark"
+              : theme === "light"
+                ? "light"
+                : "dark";
+          document.documentElement.dataset.theme = resolved;
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

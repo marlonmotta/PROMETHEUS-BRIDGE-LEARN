@@ -205,6 +205,37 @@ export type View =
   | "manager"
   | "settings";
 
+/** Tema visual da interface */
+export type ThemeMode = "dark" | "light" | "system";
+
+/** Resolve "system" para "light" ou "dark" usando prefers-color-scheme */
+export function resolveTheme(theme: ThemeMode = "dark"): "dark" | "light" {
+  if (theme === "system") {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-color-scheme: light)").matches
+    ) {
+      return "light";
+    }
+    return "dark";
+  }
+  return theme === "light" ? "light" : "dark";
+}
+
+/** Aplica o tema no elemento raiz do documento e atualiza theme-color */
+export function applyTheme(theme: ThemeMode = "dark"): "dark" | "light" {
+  const resolved = resolveTheme(theme);
+  if (typeof document !== "undefined") {
+    document.documentElement.dataset.theme = resolved;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute("content", resolved === "light" ? "#f6f5f1" : "#181817");
+    }
+  }
+  return resolved;
+}
+
 /**
  * Estrutura de uma Persona no sistema PBL.
  *
@@ -280,6 +311,8 @@ export interface Settings {
   outputFormat: string;
   /** Idioma da interface do usuário (ex: "pt-BR", "en", "es") */
   interfaceLanguage: string;
+  /** Tema visual da interface: escuro, claro ou automático do sistema */
+  theme?: ThemeMode;
 }
 
 /**
@@ -289,8 +322,12 @@ export interface Settings {
 export interface HistoryItem {
   /** Nome da persona utilizada */
   persona: string;
-  /** Disciplina selecionada (label em PT-BR) */
+  /** ID da persona utilizada (para restaurar ao carregar do histórico) */
+  personaId?: string;
+  /** Disciplina selecionada (label legível) */
   subject: string;
+  /** Slug da disciplina selecionada (ex: "math") */
+  subjectKey?: string;
   /** Conteúdo original do professor */
   content: string;
   /** Resultado gerado pela IA */
@@ -313,4 +350,5 @@ export const DEFAULT_SETTINGS: Settings = {
   outputLanguage: "pt-BR",
   outputFormat: "free",
   interfaceLanguage: "pt-BR",
+  theme: "dark",
 };
