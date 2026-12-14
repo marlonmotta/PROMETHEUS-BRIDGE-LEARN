@@ -76,7 +76,10 @@
     "manualBannerDesc": "Clicking Adapt Content builds a ready-to-paste request for ChatGPT, Gemini, or Claude.",
     "manualResultGuide": "Copy the request below and paste it into ChatGPT, Gemini, or Claude to receive your adapted activity:",
     "copyPrompt": "Copy ready request",
-    "openIn": "Open in:"
+    "openIn": "Open in:",
+    "sampleContent": "1) Calculate 3/4 + 1/2. To add fractions with different denominators, first find the least common multiple (LCM).\n\n2) A class has 24 students and 1/3 of them prefer math. How many students prefer math?",
+    "contentTabShort": "Content",
+    "copyFailed": "Could not copy automatically."
   },
   "personas": {
     "title": "Select Persona",
@@ -197,7 +200,8 @@
     "unsavedChanges": "You have unsaved changes",
     "discard": "Discard",
     "apiKeyPrivacyHint": "Stored locally on your device only and never shared with third parties.",
-    "historySummary": "{{count}} saved activity(ies) on this device."
+    "historySummary": "{{count}} saved activity(ies) on this device.",
+    "allSaved": "All saved"
   },
   "manager": {
     "title": "Persona Library",
@@ -240,7 +244,11 @@
     "confirm": "Confirm",
     "load": "Open",
     "deletedToast": "Activity removed from history",
-    "undo": "Undo"
+    "undo": "Undo",
+    "searchPlaceholder": "Search by character, subject, or text...",
+    "noResults": "No saved activities match your search.",
+    "countLabel": "{{count}} saved activities",
+    "startFirst": "Create first adaptation"
   },
   "errors": {
     "aiTimeout": "Timeout: the AI did not respond within 60 seconds. Please try again.",
@@ -308,7 +316,15 @@
     "backToHome": "Back to Home",
     "backToTop": "Back to top",
     "deleteAdaptationOf": "Delete adaptation from {{persona}}",
-    "deletePersonaNamed": "Delete persona {{name}}"
+    "deletePersonaNamed": "Delete persona {{name}}",
+    "skipToContent": "Skip to main content",
+    "expandSidebar": "Expand sidebar",
+    "collapseSidebar": "Collapse sidebar",
+    "clearSearch": "Clear search",
+    "collapsePersonaDetails": "Collapse character details",
+    "expandPersonaDetails": "Expand character details",
+    "hideApiKey": "Hide access key",
+    "showApiKey": "Show access key"
   },
   "exam": {
     "adaptedActivity": "Adapted Activity",

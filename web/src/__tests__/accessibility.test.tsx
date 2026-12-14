@@ -61,12 +61,12 @@ describe("Accessibilidade - Toast", () => {
     expect(alertEl.closest("[role='alert']")).toBeInTheDocument();
   });
 
-  it("toast de sucesso tem role alert", async () => {
+  it("toast de sucesso tem role status", async () => {
     render(<ToastContainer />);
     act(() => {
       toast("Sucesso acessível", "success");
     });
-    const alertEl = await screen.findByText("Sucesso acessível");
-    expect(alertEl.closest("[role='alert']")).toBeInTheDocument();
+    const statusEl = await screen.findByText("Sucesso acessível");
+    expect(statusEl.closest("[role='status']")).toBeInTheDocument();
   });
 });

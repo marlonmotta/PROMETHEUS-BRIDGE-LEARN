@@ -19,6 +19,14 @@ interface Props {
   aiMode?: "offline" | "online" | "manual";
 }
 
+const VIEW_LABEL_KEYS: Partial<Record<View, "nav.home" | "nav.personas" | "nav.history" | "nav.manager" | "nav.settings">> = {
+  home: "nav.home",
+  personas: "nav.personas",
+  history: "nav.history",
+  manager: "nav.manager",
+  settings: "nav.settings",
+};
+
 export default function Sidebar({
   view,
   setView,
@@ -78,15 +86,17 @@ export default function Sidebar({
         ? t("sidebar.modeCloud")
         : t("sidebar.modeManual");
 
+  const currentViewLabel = t(VIEW_LABEL_KEYS[view] ?? "nav.home");
+
   return (
     <>
       {/* Compact top bar when desktop window is resized narrow (< md) */}
-      <div className="md:hidden fixed top-0 left-0 right-0 h-14 z-40 bg-bg-2/95 backdrop-blur-sm border-b border-border flex items-center justify-between px-3 no-print">
-        <div className="flex items-center gap-2.5">
+      <div className="md:hidden fixed top-0 left-0 right-0 h-14 z-40 bg-bg-2 border-b border-border flex items-center justify-between gap-2 px-3 no-print">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="w-10 h-10 rounded-sm border border-border bg-bg text-txt flex items-center justify-center hover:bg-bg-3 transition-colors"
+            className="w-10 h-10 rounded-sm border border-border bg-bg text-txt flex items-center justify-center hover:bg-bg-3 transition-colors shrink-0"
             aria-label={t("a11y.openMenu")}
             aria-expanded={open}
           >
@@ -95,13 +105,22 @@ export default function Sidebar({
           <img
             src="/app-icon.png"
             alt=""
-            className="w-7 h-7 rounded-full object-cover"
+            className="w-7 h-7 rounded-full object-cover shrink-0"
           />
+          <span
+            aria-hidden="true"
+            className="text-[14px] font-semibold text-txt truncate"
+          >
+            {currentViewLabel}
+          </span>
         </div>
-        <span
-          className={`w-2 h-2 rounded-full ${statusDot}`}
-          title={statusText}
-        />
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-txt-2 shrink-0">
+          <span
+            className={`w-2 h-2 rounded-full ${statusDot}`}
+            aria-hidden="true"
+          />
+          <span>{statusText}</span>
+        </span>
       </div>
 
       {/* Narrow window overlay */}
@@ -117,9 +136,9 @@ export default function Sidebar({
           bg-bg-2 border-r border-border flex flex-col py-4 px-3 gap-2 no-print shrink-0
           fixed md:static z-50 md:z-auto
           top-0 left-0 h-screen
-          transition-[transform,width] duration-200 ease-out
+          transition-[transform,width,visibility] duration-200 ease-out
           w-64 ${collapsed ? "md:w-[68px]" : "md:w-56 lg:w-60"}
-          ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
+          ${open ? "translate-x-0 visible" : "-translate-x-full invisible md:visible md:translate-x-0"}
         `}
         role="navigation"
         aria-label={t("a11y.mainNavigation")}

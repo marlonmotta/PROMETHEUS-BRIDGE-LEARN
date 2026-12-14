@@ -313,6 +313,7 @@ export default memo(function Select({
           return (
             <li
               key={`${opt.value}-${idx}`}
+              id={`${listboxId}-opt-${idx}`}
               role="option"
               aria-selected={isSelected}
               aria-disabled={opt.disabled || undefined}
@@ -362,11 +363,16 @@ export default memo(function Select({
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-controls={open ? listboxId : undefined}
+        aria-activedescendant={
+          open && highlightedIndex >= 0
+            ? `${listboxId}-opt-${highlightedIndex}`
+            : undefined
+        }
         aria-label={ariaLabel}
         disabled={disabled}
         onClick={() => (open ? closeMenu(false) : openMenu())}
         onKeyDown={handleKeyDown}
-        className={`w-full inline-flex items-center justify-between gap-2 bg-bg border rounded-sm text-[13px] text-left outline-none transition-colors ${sizeClass} ${
+        className={`pbl-field w-full inline-flex items-center justify-between gap-2 bg-bg border rounded-sm text-[13px] text-left transition-colors ${sizeClass} ${
           open
             ? "border-accent"
             : "border-border hover:border-border-strong"

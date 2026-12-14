@@ -17,8 +17,8 @@
   --color-gold: #d6b26f;
   --color-gold-2: #b99452;
   --color-txt: #f1f1ef;
-  --color-txt-2: #a1a19c;
-  --color-txt-3: #787873;
+  --color-txt-2: #b3b3ad;
+  --color-txt-3: #94948e;
   --color-ok: #6ec28e;
   --color-danger: #e06c65;
 
@@ -46,11 +46,11 @@
   --color-accent: #4c6b4b;
   --color-accent-2: #3d573c;
   --color-accent-ink: #f6f5f1;
-  --color-gold: #9a7026;
-  --color-gold-2: #7e5a1d;
+  --color-gold: #825b19;
+  --color-gold-2: #6b4a13;
   --color-txt: #1c1c1a;
-  --color-txt-2: #575752;
-  --color-txt-3: #767670;
+  --color-txt-2: #4b4b46;
+  --color-txt-3: #62625c;
   --color-ok: #2e7d52;
   --color-danger: #c4433d;
   color-scheme: light;
@@ -125,6 +125,46 @@ button:disabled,
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* Unified focus styling for form controls (inputs, textareas, custom selects) */
+.pbl-field {
+  transition:
+    border-color 150ms var(--ease-ui),
+    box-shadow 150ms var(--ease-ui);
+}
+
+.pbl-field:focus {
+  border-color: var(--color-accent);
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 28%, transparent);
+}
+
+.pbl-field:focus-visible {
+  border-color: var(--color-accent);
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+/* Skip-to-content link for keyboard & screen reader users (WCAG 2.4.1) */
+.pbl-skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 120;
+  padding: 0.625rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform 120ms var(--ease-ui);
+}
+
+.pbl-skip-link:focus {
+  transform: translateY(0);
 }
 
 /* Unified button & card tactile micro-interactions (fine pointers only) */

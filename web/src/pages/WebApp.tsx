@@ -303,16 +303,20 @@ export default function WebApp() {
 
   return (
     <I18nProvider locale={state.settings.interfaceLanguage}>
+      <a href="#main-content" className="pbl-skip-link">
+        {tStandalone("a11y.skipToContent", state.settings.interfaceLanguage)}
+      </a>
       <ToastContainer />
       <Sidebar
         view={state.view}
         setView={handleSetView}
-        hasPersona={!!state.selectedPersona}
-        hasResult={!!state.result}
+        aiMode={state.settings.mode}
       />
       <main
+        id="main-content"
+        tabIndex={-1}
         ref={mainRef}
-        className={`flex-1 min-w-0 h-full pt-[72px] md:pt-7 px-4 sm:px-6 lg:px-8 pb-6 bg-bg ${
+        className={`flex-1 min-w-0 h-full pt-[72px] md:pt-7 px-4 sm:px-6 lg:px-8 pb-6 bg-bg outline-none ${
           state.view === "manager"
             ? "flex flex-col overflow-hidden"
             : state.view === "personas"
@@ -337,6 +341,7 @@ export default function WebApp() {
               onNewAdaptation={handleNewAdaptation}
               onLoadHistory={handleLoadHistory}
               onDeleteHistory={handleDeleteHistory}
+              onNavigate={handleSetView}
             />
           )}
           {state.view === "personas" && (
@@ -393,7 +398,11 @@ export default function WebApp() {
                   if (format === "pdf") {
                     const printWindow = window.open("", "_blank");
                     if (!printWindow) {
-                      alert(tStandalone("export.popupBlocked", state.settings.interfaceLanguage || "pt-BR") || "Pop-up bloqueado. Permita pop-ups para imprimir o PDF.");
+                      toast(
+                        tStandalone("export.popupBlocked", state.settings.interfaceLanguage || "pt-BR") ||
+                          "Pop-up bloqueado. Permita pop-ups para imprimir o PDF.",
+                        "error",
+                      );
                       return;
                     }
                     printWindow.document.write(content);
@@ -429,6 +438,7 @@ export default function WebApp() {
               onLoadHistory={handleLoadHistory}
               onDeleteHistory={handleDeleteHistory}
               onClearHistory={handleClearHistory}
+              onNewAdaptation={handleNewAdaptation}
               onExport={async (content, format) => {
                 try {
                   await service.exportFile(

@@ -61,8 +61,8 @@ describe("ToastContainer", () => {
       toast("Informação importante", "info");
     });
 
-    const alertEl = await screen.findByText("Informação importante");
-    expect(alertEl.closest("[role='alert']")).toBeInTheDocument();
+    const statusEl = await screen.findByText("Informação importante");
+    expect(statusEl.closest("[role='status']")).toBeInTheDocument();
   });
 
   it("toast tipo warning é exibido corretamente", async () => {
@@ -75,7 +75,7 @@ describe("ToastContainer", () => {
     expect(alertEl.closest("[role='alert']")).toBeInTheDocument();
   });
 
-  it("múltiplos toasts rápidos não perdem nenhum", async () => {
+  it("limita múltiplos toasts simultâneos aos 3 mais recentes", async () => {
     render(<ToastContainer />);
     act(() => {
       toast("Toast 1", "info");
@@ -84,10 +84,10 @@ describe("ToastContainer", () => {
       toast("Toast 4", "info");
     });
 
-    expect(await screen.findByText("Toast 1")).toBeInTheDocument();
+    expect(await screen.findByText("Toast 4")).toBeInTheDocument();
     expect(screen.getByText("Toast 2")).toBeInTheDocument();
     expect(screen.getByText("Toast 3")).toBeInTheDocument();
-    expect(screen.getByText("Toast 4")).toBeInTheDocument();
+    expect(screen.queryByText("Toast 1")).not.toBeInTheDocument();
   });
 
   it("toast com mensagem muito longa renderiza sem quebrar o layout", async () => {

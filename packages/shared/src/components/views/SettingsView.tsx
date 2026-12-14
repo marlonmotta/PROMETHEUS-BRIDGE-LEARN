@@ -8,8 +8,9 @@
  * Barra fixa inferior aparece sempre que houver alterações pendentes para evitar perda acidental.
  */
 
-import { memo, useState, useEffect, useMemo, useId } from "react";
+import { memo, useState, useEffect, useMemo, useId, useRef } from "react";
 import {
+  APP_VERSION,
   MODEL_PLACEHOLDERS,
   OUTPUT_LANGUAGES,
   getOutputFormats,
@@ -41,7 +42,7 @@ interface Props {
 type SettingsTab = "general" | "ai" | "data";
 
 const INPUT_CLASS =
-  "h-10 bg-bg border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] px-3.5 outline-none focus:border-accent transition-colors";
+  "pbl-field h-10 bg-bg border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] px-3.5";
 
 export default memo(function SettingsView({
   settings,
@@ -68,12 +69,23 @@ export default memo(function SettingsView({
   const apiKeyId = useId();
   const ollamaModelId = useId();
   const ollamaUrlId = useId();
+  const tabBaseId = useId();
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const prevSettingsRef = useRef<Settings>(settings);
 
   useEffect(() => {
+    const prevProp = prevSettingsRef.current;
+    prevSettingsRef.current = settings;
     setLocal((prev) => {
-      const next = { ...settings };
-      if (prev.apiKey !== settings.apiKey && prev.apiKey) {
-        next.apiKey = prev.apiKey;
+      const next = { ...prev };
+      for (const key of Object.keys(settings) as (keyof Settings)[]) {
+        if (settings[key] !== prevProp[key]) {
+          // Only sync fields that actually changed externally (preserves unsaved drafts)
+          if (key === "apiKey" && prev.apiKey && prev.apiKey !== prevProp.apiKey) {
+            continue;
+          }
+          (next as Record<string, unknown>)[key] = settings[key];
+        }
       }
       return next;
     });
@@ -144,30 +156,59 @@ export default memo(function SettingsView({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={save}
-          className="pbl-btn-primary h-11 sm:h-10 px-5 text-[13px] w-full sm:w-auto shrink-0"
-        >
-          <Icon name="save" size={14} /> {t("settings.save")}
-        </button>
+        {!hasUnsavedChanges && (
+          <button
+            type="button"
+            onClick={save}
+            className="pbl-btn-secondary h-10 px-4 text-[13px] w-full sm:w-auto shrink-0"
+          >
+            <Icon name="save" size={14} /> {t("settings.save")}
+          </button>
+        )}
       </header>
 
-      {/* Tabs navigation — wraps cleanly at 320px with zero horizontal clipping */}
+      {/* Tabs navigation — wraps cleanly at 320px with WAI-ARIA arrow key support */}
       <div
         role="tablist"
         aria-label={t("settings.title")}
         className="flex flex-wrap items-center gap-1 p-1 bg-bg-2 border border-border rounded-sm"
       >
-        {tabs.map((tab) => {
+        {tabs.map((tab, idx) => {
           const active = activeTab === tab.id;
           return (
             <button
               key={tab.id}
+              ref={(el) => {
+                tabRefs.current[idx] = el;
+              }}
+              id={`${tabBaseId}-tab-${tab.id}`}
               type="button"
               role="tab"
               aria-selected={active}
+              aria-controls={`${tabBaseId}-panel-${tab.id}`}
+              tabIndex={active ? 0 : -1}
               onClick={() => setActiveTab(tab.id)}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowRight") {
+                  e.preventDefault();
+                  const next = (idx + 1) % tabs.length;
+                  setActiveTab(tabs[next].id);
+                  tabRefs.current[next]?.focus();
+                } else if (e.key === "ArrowLeft") {
+                  e.preventDefault();
+                  const prev = (idx - 1 + tabs.length) % tabs.length;
+                  setActiveTab(tabs[prev].id);
+                  tabRefs.current[prev]?.focus();
+                } else if (e.key === "Home") {
+                  e.preventDefault();
+                  setActiveTab(tabs[0].id);
+                  tabRefs.current[0]?.focus();
+                } else if (e.key === "End") {
+                  e.preventDefault();
+                  setActiveTab(tabs[tabs.length - 1].id);
+                  tabRefs.current[tabs.length - 1]?.focus();
+                }
+              }}
               className={`flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-[6px] text-[12px] sm:text-[13px] font-medium whitespace-nowrap transition-colors ${
                 active
                   ? "bg-bg-3 text-txt border border-border-strong"
@@ -182,7 +223,12 @@ export default memo(function SettingsView({
 
       {/* ── Tab 1: Geral ── */}
       {activeTab === "general" && (
-        <div className="space-y-5">
+        <div
+          id={`${tabBaseId}-panel-general`}
+          role="tabpanel"
+          aria-labelledby={`${tabBaseId}-tab-general`}
+          className="space-y-5"
+        >
           {/* Aparência e Idioma */}
           <div className="bg-bg-2 border border-border rounded p-5 sm:p-6 divide-y divide-border">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-5">
@@ -213,7 +259,7 @@ export default memo(function SettingsView({
                       onClick={() => {
                         update({ theme: opt.value });
                         applyTheme(opt.value);
-                        onSave({ ...local, theme: opt.value });
+                        onSave({ ...settings, theme: opt.value });
                       }}
                       className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-[6px] text-[12px] font-medium transition-colors min-w-0 ${
                         active
@@ -247,7 +293,7 @@ export default memo(function SettingsView({
                   ariaLabel={t("settings.interfaceLanguage")}
                   onChange={(lang) => {
                     update({ interfaceLanguage: lang });
-                    onSave({ ...local, interfaceLanguage: lang });
+                    onSave({ ...settings, interfaceLanguage: lang });
                   }}
                   options={Object.entries(INTERFACE_LANGUAGES).map(([k, v]) => ({
                     value: k,
@@ -307,7 +353,12 @@ export default memo(function SettingsView({
 
       {/* ── Tab 2: Inteligência Artificial ── */}
       {activeTab === "ai" && (
-        <div className="space-y-5">
+        <div
+          id={`${tabBaseId}-panel-ai`}
+          role="tabpanel"
+          aria-labelledby={`${tabBaseId}-tab-ai`}
+          className="space-y-5"
+        >
           <div className="bg-bg-2 border border-border rounded p-5 sm:p-6">
             <h2 className="text-[14px] font-semibold text-txt mb-4">
               {t("settings.aiMode")}
@@ -532,7 +583,7 @@ export default memo(function SettingsView({
                     type="button"
                     onClick={() => setShowApiKey((v) => !v)}
                     aria-label={
-                      showApiKey ? "Ocultar chave de acesso" : "Mostrar chave de acesso"
+                      showApiKey ? t("a11y.hideApiKey") : t("a11y.showApiKey")
                     }
                     className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-sm text-txt-3 hover:text-txt hover:bg-bg-3 transition-colors"
                   >
@@ -551,7 +602,12 @@ export default memo(function SettingsView({
 
       {/* ── Tab 3: Dados e Sobre ── */}
       {activeTab === "data" && (
-        <div className="space-y-5">
+        <div
+          id={`${tabBaseId}-panel-data`}
+          role="tabpanel"
+          aria-labelledby={`${tabBaseId}-tab-data`}
+          className="space-y-5"
+        >
           {/* Resumo do histórico (sem duplicar lista completa) */}
           <div className="bg-bg-2 border border-border rounded p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
@@ -587,9 +643,7 @@ export default memo(function SettingsView({
                 <div className="flex justify-between py-2.5 first:pt-0">
                   <dt className="text-txt-2">{t("settings.version")}</dt>
                   <dd className="text-txt font-mono tabular-nums">
-                    v
-                    {(globalThis as unknown as Record<string, string>)
-                      .__APP_VERSION__ ?? "0.2.0"}
+                    v{APP_VERSION}
                   </dd>
                 </div>
                 <div className="flex justify-between py-2.5">

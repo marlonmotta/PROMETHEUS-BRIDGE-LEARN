@@ -16,15 +16,23 @@ import { useI18n } from "@pbl/shared/i18n";
 interface Props {
   view: View;
   setView: (v: View) => void;
-  hasPersona: boolean;
-  hasResult: boolean;
+  hasPersona?: boolean;
+  hasResult?: boolean;
+  aiMode?: "offline" | "online" | "manual";
 }
+
+const VIEW_LABEL_KEYS: Partial<Record<View, "nav.home" | "nav.personas" | "nav.history" | "nav.manager" | "nav.settings">> = {
+  home: "nav.home",
+  personas: "nav.personas",
+  history: "nav.history",
+  manager: "nav.manager",
+  settings: "nav.settings",
+};
 
 export default function Sidebar({
   view,
   setView,
-  hasPersona: _hasPersona,
-  hasResult: _hasResult,
+  aiMode = "manual",
 }: Props) {
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => {
@@ -74,15 +82,20 @@ export default function Sidebar({
     };
   }, [open]);
 
+  const currentViewLabel = t(VIEW_LABEL_KEYS[view] ?? "nav.home");
+  const modeDot = aiMode === "online" ? "bg-accent" : "bg-gold";
+  const modeLabel =
+    aiMode === "online" ? t("sidebar.modeCloud") : t("sidebar.modeManual");
+
   return (
     <>
-      {/* Dedicated mobile top bar — zero overlap on 320px+ */}
-      <div className="md:hidden fixed top-0 left-0 right-0 h-14 z-40 bg-bg-2/95 backdrop-blur-sm border-b border-border flex items-center justify-between px-3 no-print">
-        <div className="flex items-center gap-2.5">
+      {/* Dedicated mobile top bar — solid surface, section label & mode indicator */}
+      <div className="md:hidden fixed top-0 left-0 right-0 h-14 z-40 bg-bg-2 border-b border-border flex items-center justify-between gap-2 px-3 no-print">
+        <div className="flex items-center gap-2.5 min-w-0">
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="w-11 h-11 rounded-sm border border-border bg-bg text-txt flex items-center justify-center hover:bg-bg-3 transition-colors cursor-pointer"
+            className="w-10 h-10 rounded-sm border border-border bg-bg text-txt flex items-center justify-center hover:bg-bg-3 transition-colors shrink-0 cursor-pointer"
             aria-label={t("a11y.openMenu")}
             aria-expanded={open}
           >
@@ -91,13 +104,22 @@ export default function Sidebar({
           <img
             src="/app-icon.png"
             alt=""
-            className="w-7 h-7 rounded-full object-cover"
+            className="w-7 h-7 rounded-full object-cover shrink-0"
           />
+          <span
+            aria-hidden="true"
+            className="text-[14px] font-semibold text-txt truncate"
+          >
+            {currentViewLabel}
+          </span>
         </div>
-        <span
-          className="w-2 h-2 rounded-full bg-ok"
-          aria-hidden="true"
-        />
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-txt-2 shrink-0">
+          <span
+            className={`w-2 h-2 rounded-full ${modeDot}`}
+            aria-hidden="true"
+          />
+          <span>{modeLabel}</span>
+        </span>
       </div>
 
       {/* Mobile overlay */}
@@ -114,9 +136,9 @@ export default function Sidebar({
           bg-bg-2 border-r border-border flex flex-col py-4 px-3 gap-2 no-print shrink-0
           fixed md:sticky z-50 md:z-auto
           top-0 left-0 h-screen
-          transition-[transform,width] duration-200 ease-out
+          transition-[transform,width,visibility] duration-200 ease-out
           w-64 ${collapsed ? "md:w-[68px]" : "md:w-56 lg:w-60"}
-          ${open ? "translate-x-0" : "-translate-x-full md:translate-x-0"}
+          ${open ? "translate-x-0 visible" : "-translate-x-full invisible md:visible md:translate-x-0"}
         `}
         role="navigation"
         aria-label={t("a11y.mainNavigation")}
@@ -130,6 +152,7 @@ export default function Sidebar({
             <>
               <Link
                 to="/"
+                aria-label={t("a11y.backToHome")}
                 className="w-7 h-7 flex items-center justify-center rounded-sm text-txt-2 hover:text-txt hover:bg-bg-3 transition-colors shrink-0"
                 title={t("a11y.backToHome")}
               >
@@ -147,12 +170,18 @@ export default function Sidebar({
             </>
           }
           statusSlot={
-            <div className="flex items-center gap-2 text-[12px] text-txt-2" title="Web">
+            <div
+              className="flex items-center gap-2 text-[12px] text-txt-2"
+              title={`Web · ${modeLabel}`}
+            >
               <span
-                className="w-2 h-2 rounded-full inline-block bg-ok shrink-0"
+                className={`w-2 h-2 rounded-full inline-block shrink-0 ${modeDot}`}
                 aria-hidden="true"
               />
-              <span className={collapsed ? "md:hidden" : ""}>Web</span>
+              <span className={`truncate ${collapsed ? "md:hidden" : ""}`}>
+                <span>Web</span>
+                <span className="text-txt-3"> · {modeLabel}</span>
+              </span>
             </div>
           }
         />

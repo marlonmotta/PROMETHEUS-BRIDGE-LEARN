@@ -34,16 +34,16 @@ describe("Sidebar", () => {
 
   it("renderiza os 5 items de navegação", () => {
     renderSidebar();
-    expect(screen.getByText("Início")).toBeInTheDocument();
-    expect(screen.getByText("Adaptar")).toBeInTheDocument();
-    expect(screen.getByText("Histórico")).toBeInTheDocument();
-    expect(screen.getByText("Biblioteca")).toBeInTheDocument();
-    expect(screen.getByText("Configurações")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Início" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Adaptar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Histórico" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Biblioteca" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Configurações" })).toBeInTheDocument();
   });
 
   it("marca o item ativo com aria-current='page'", () => {
     renderSidebar({ view: "personas" });
-    const adaptBtn = screen.getByText("Adaptar").closest("button");
+    const adaptBtn = screen.getByRole("button", { name: "Adaptar" });
     expect(adaptBtn).toHaveAttribute("aria-current", "page");
   });
 

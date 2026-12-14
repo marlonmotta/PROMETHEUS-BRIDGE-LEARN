@@ -76,7 +76,10 @@
     "manualBannerDesc": "Al hacer clic en Adaptar Contenido, la app crea el pedido listo para pegar en ChatGPT, Gemini o Claude.",
     "manualResultGuide": "Copia el pedido de abajo y pégalo en ChatGPT, Gemini o Claude para recibir tu actividad:",
     "copyPrompt": "Copiar pedido listo",
-    "openIn": "Abrir en:"
+    "openIn": "Abrir en:",
+    "sampleContent": "1) Calcula 3/4 + 1/2. Para sumar fracciones con denominadores diferentes, encuentra primero el mínimo común múltiplo (MCM).\n\n2) Una clase tiene 24 estudiantes y 1/3 prefiere matemáticas. ¿Cuántos estudiantes prefieren matemáticas?",
+    "contentTabShort": "Contenido",
+    "copyFailed": "No se pudo copiar automáticamente."
   },
   "personas": {
     "title": "Seleccionar Persona",
@@ -197,7 +200,8 @@
     "unsavedChanges": "Tienes cambios sin guardar",
     "discard": "Descartar",
     "apiKeyPrivacyHint": "Se guarda solo en tu dispositivo y nunca se comparte con terceros.",
-    "historySummary": "{{count}} actividad(es) guardada(s) en este dispositivo."
+    "historySummary": "{{count}} actividad(es) guardada(s) en este dispositivo.",
+    "allSaved": "Todo guardado"
   },
   "manager": {
     "title": "Biblioteca de Personas",
@@ -240,7 +244,11 @@
     "confirm": "Confirmar",
     "load": "Abrir",
     "deletedToast": "Actividad eliminada del historial",
-    "undo": "Deshacer"
+    "undo": "Deshacer",
+    "searchPlaceholder": "Buscar por personaje, asignatura o texto...",
+    "noResults": "Ninguna actividad coincide con tu búsqueda.",
+    "countLabel": "{{count}} actividades guardadas",
+    "startFirst": "Crear primera adaptación"
   },
   "errors": {
     "aiTimeout": "Tiempo de espera agotado: la IA no respondió en 60 segundos. Intenta de nuevo.",
@@ -308,7 +316,15 @@
     "backToHome": "Volver al inicio",
     "backToTop": "Volver arriba",
     "deleteAdaptationOf": "Eliminar adaptación de {{persona}}",
-    "deletePersonaNamed": "Eliminar persona {{name}}"
+    "deletePersonaNamed": "Eliminar persona {{name}}",
+    "skipToContent": "Saltar al contenido principal",
+    "expandSidebar": "Expandir barra lateral",
+    "collapseSidebar": "Contraer barra lateral",
+    "clearSearch": "Limpiar búsqueda",
+    "collapsePersonaDetails": "Contraer detalles del personaje",
+    "expandPersonaDetails": "Expandir detalles del personaje",
+    "hideApiKey": "Ocultar clave de acceso",
+    "showApiKey": "Mostrar clave de acceso"
   },
   "exam": {
     "adaptedActivity": "Actividad Adaptada",

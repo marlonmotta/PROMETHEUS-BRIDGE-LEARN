@@ -76,7 +76,7 @@ export default function ManagerView({
         onClick={() => fileInputRef.current?.click()}
         className="pbl-btn-primary h-10 px-4 text-[13px]"
       >
-        <Icon name="download" size={14} /> {t("manager.importFile")}
+        <Icon name="upload" size={14} /> {t("manager.importFile")}
       </button>
     </>
   );

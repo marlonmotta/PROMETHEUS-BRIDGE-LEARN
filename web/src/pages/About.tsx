@@ -1,18 +1,14 @@
 import { Link } from "react-router-dom";
-import {
-  Github,
-  BookOpen,
-  Users,
-  Heart,
-  ArrowRight,
-  Shield,
-} from "lucide-react";
+import Icon from "@pbl/shared/components/Icon";
 
 export default function About() {
   return (
-    <div className="mx-auto max-w-4xl px-6 py-16 md:py-20 space-y-14">
+    <div className="mx-auto max-w-4xl px-4 sm:px-6 py-14 md:py-20 space-y-12">
       {/* Header */}
       <header className="pb-8 border-b border-border">
+        <p className="text-[12px] font-mono text-accent tracking-[0.04em] mb-3">
+          SOBRE O PROJETO
+        </p>
         <h1 className="text-3xl md:text-5xl font-semibold text-txt tracking-[-0.03em] leading-tight">
           Sobre o PBL
         </h1>
@@ -25,18 +21,17 @@ export default function About() {
 
       {/* Filosofia */}
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold text-txt flex items-center gap-2">
-          <Heart size={18} className="text-accent" />
+        <h2 className="text-xl font-semibold text-txt tracking-[-0.015em]">
           Por que criamos o PBL
         </h2>
         <div className="bg-bg-2 border border-border rounded p-6 space-y-4">
           <blockquote className="text-base md:text-lg text-txt italic border-l-2 border-accent pl-4">
-            “A IA veste a máscara do universo que o aluno ama — e traduz a
+            “A IA veste a máscara do universo que o aluno ama e traduz a
             educação pelo canal que ele já compreende.”
           </blockquote>
           <p className="text-[14px] text-txt-2 leading-relaxed">
-            Muitos estudantes — especialmente alunos neurodivergentes (TDAH,
-            autismo, hiperfoco ou deficiência intelectual) — não têm dificuldade
+            Muitos estudantes, especialmente alunos neurodivergentes (TDAH,
+            autismo, hiperfoco ou deficiência intelectual), não têm dificuldade
             com a matéria em si, mas com a forma distante como ela é apresentada.
             Quando o mesmo conteúdo pedagógico é explicado pelo personagem que
             eles já gostam, o engajamento e a compreensão mudam completamente.
@@ -46,8 +41,7 @@ export default function About() {
 
       {/* Como o projeto se organiza */}
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold text-txt flex items-center gap-2">
-          <BookOpen size={18} className="text-accent" />
+        <h2 className="text-xl font-semibold text-txt tracking-[-0.015em]">
           Como funciona na prática
         </h2>
         <div className="grid md:grid-cols-3 gap-4">
@@ -82,8 +76,7 @@ export default function About() {
 
       {/* Comunidade e Contribuição */}
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold text-txt flex items-center gap-2">
-          <Users size={18} className="text-accent" />
+        <h2 className="text-xl font-semibold text-txt tracking-[-0.015em]">
           Projeto aberto à comunidade
         </h2>
         <div className="bg-bg-2 border border-border rounded p-6 space-y-5">
@@ -93,18 +86,18 @@ export default function About() {
             contribuir diretamente no repositório.
           </p>
           <div className="flex flex-wrap gap-3">
-            <Link to="/app" className="pbl-btn-primary h-11 px-5 text-[14px]">
-              Experimentar o App
-              <ArrowRight size={15} />
+            <Link to="/app" className="pbl-btn-primary h-10 px-5 text-[14px]">
+              <span>Experimentar o App</span>
+              <Icon name="arrow-right" size={15} />
             </Link>
             <a
               href="https://github.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN"
               target="_blank"
               rel="noopener noreferrer"
-              className="pbl-btn-secondary h-11 px-5 text-[14px]"
+              className="pbl-btn-secondary h-10 px-5 text-[14px]"
             >
-              <Github size={16} />
-              Ver no GitHub
+              <Icon name="external-link" size={14} />
+              <span>Ver no GitHub</span>
             </a>
           </div>
         </div>
@@ -112,8 +105,8 @@ export default function About() {
 
       {/* Nota técnica discreta */}
       <section className="pt-4 border-t border-border">
-        <p className="text-xs text-txt-3 flex items-center gap-2 flex-wrap">
-          <Shield size={13} />
+        <p className="text-[13px] text-txt-2 flex items-center gap-2 flex-wrap">
+          <Icon name="lock" size={14} className="text-txt-3 shrink-0" />
           <span>
             Construído com React, TypeScript, Tauri e suporte a IA local
             (Ollama) e nuvem (OpenAI, Gemini, Claude, Groq e OpenRouter).

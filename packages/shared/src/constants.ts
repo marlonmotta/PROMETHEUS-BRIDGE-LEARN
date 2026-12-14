@@ -13,6 +13,12 @@
  */
 import { type TranslationKey } from "./i18n/types";
 
+declare const __APP_VERSION__: string | undefined;
+
+/** Versão da aplicação injetada pelo Vite (`define.__APP_VERSION__`) */
+export const APP_VERSION: string =
+  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.2.0";
+
 /** Tipo da função de tradução (evita dependência circular com i18n) */
 export type TFunction = (key: TranslationKey, params?: Record<string, string | number>) => string;
 

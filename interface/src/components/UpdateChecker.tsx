@@ -123,7 +123,11 @@ export default function UpdateChecker() {
     contentLengthRef.current > 0 ? Math.min((progress / contentLengthRef.current) * 100, 100) : 0;
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 z-50 bg-bg-2 border border-border rounded p-4 shadow-[0_8px_24px_rgba(0,0,0,0.35)] sm:max-w-xs">
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-4 left-4 right-4 sm:right-auto sm:left-4 z-50 bg-bg-2 border border-border-strong rounded p-4 shadow-[0_8px_24px_rgba(0,0,0,0.35)] sm:max-w-xs"
+    >
       {status === "available" && (
         <div>
           <div className="text-sm font-semibold mb-1.5 flex items-center gap-1.5 text-txt">

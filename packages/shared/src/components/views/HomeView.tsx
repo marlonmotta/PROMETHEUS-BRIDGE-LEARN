@@ -9,7 +9,7 @@
  */
 
 import { memo } from "react";
-import { type HistoryItem, type Settings } from "@pbl/shared/constants";
+import { type HistoryItem, type Settings, type View } from "@pbl/shared/constants";
 import Icon from "@pbl/shared/components/Icon";
 import { useI18n } from "@pbl/shared/i18n";
 
@@ -26,6 +26,8 @@ interface Props {
   onLoadHistory: (item: HistoryItem) => void;
   /** Callback para excluir um item do histórico por índice */
   onDeleteHistory: (index: number) => void;
+  /** Callback opcional para atalhos da faixa de status */
+  onNavigate?: (view: View) => void;
 }
 
 export default memo(function HomeView({
@@ -35,6 +37,7 @@ export default memo(function HomeView({
   onNewAdaptation,
   onLoadHistory,
   onDeleteHistory,
+  onNavigate,
 }: Props) {
   const { t } = useI18n();
   const aiMode =
@@ -51,24 +54,34 @@ export default memo(function HomeView({
         ? "bg-accent"
         : "bg-gold";
 
-  const stats = [
+  const stats: {
+    id: string;
+    value: string | number;
+    label: string;
+    mono?: boolean;
+    dot?: string;
+    target?: View;
+  }[] = [
     {
       id: "personas",
       value: personaCount,
       label: t("home.stats.personas"),
       mono: true,
+      target: "manager",
     },
     {
       id: "history",
       value: history.length,
       label: t("home.stats.adaptations"),
       mono: true,
+      target: "history",
     },
     {
       id: "ai-mode",
       value: aiMode,
       label: t("home.stats.mode"),
       dot: modeDotClass,
+      target: "settings",
     },
   ];
 
@@ -113,29 +126,59 @@ export default memo(function HomeView({
       </header>
 
       {/* Faixa de status unificada */}
-      <div className="bg-bg-2 border border-border rounded grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border">
-        {stats.map((s) => (
-          <div key={s.id} className="px-5 py-4 flex flex-col gap-1">
-            <span className="text-[12px] font-medium text-txt-3">
-              {s.label}
-            </span>
-            <div className="flex items-center gap-2">
-              {s.dot && (
-                <span
-                  aria-hidden="true"
-                  className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`}
-                />
-              )}
-              <span
-                className={`text-[22px] sm:text-[24px] font-semibold tracking-[-0.02em] text-txt leading-tight ${
-                  s.mono ? "font-mono tabular-nums" : ""
-                }`}
-              >
-                {s.value}
+      <div className="bg-bg-2 border border-border rounded grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border overflow-hidden">
+        {stats.map((s) => {
+          const inner = (
+            <>
+              <span className="text-[12px] font-medium text-txt-3">
+                {s.label}
               </span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  {s.dot && (
+                    <span
+                      aria-hidden="true"
+                      className={`w-2 h-2 rounded-full shrink-0 ${s.dot}`}
+                    />
+                  )}
+                  <span
+                    className={`text-[22px] sm:text-[24px] font-semibold tracking-[-0.02em] text-txt leading-tight truncate ${
+                      s.mono ? "font-mono tabular-nums" : ""
+                    }`}
+                  >
+                    {s.value}
+                  </span>
+                </div>
+                {onNavigate && s.target && (
+                  <Icon
+                    name="arrow-right"
+                    size={14}
+                    className="text-txt-3 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity shrink-0"
+                  />
+                )}
+              </div>
+            </>
+          );
+
+          if (onNavigate && s.target) {
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => onNavigate(s.target!)}
+                className="group px-5 py-4 flex flex-col gap-1 text-left hover:bg-bg-3/50 transition-colors"
+              >
+                {inner}
+              </button>
+            );
+          }
+
+          return (
+            <div key={s.id} className="px-5 py-4 flex flex-col gap-1">
+              {inner}
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Guia de primeiro acesso (3 passos) quando não há histórico */}
@@ -164,10 +207,13 @@ export default memo(function HomeView({
           </div>
           <p className="text-[13px] text-txt-2 pt-1">
             {t("home.emptyHistory")}{" "}
-            <strong className="text-txt font-medium">
+            <button
+              type="button"
+              onClick={onNewAdaptation}
+              className="text-accent hover:text-accent-2 font-medium underline underline-offset-4 transition-colors"
+            >
               {t("home.newAdaptation")}
-            </strong>
-            !
+            </button>
           </p>
         </div>
       ) : (

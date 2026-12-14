@@ -235,6 +235,9 @@ export default function App() {
 
   return (
     <I18nProvider locale={state.settings.interfaceLanguage}>
+      <a href="#main-content" className="pbl-skip-link">
+        {tStandalone("a11y.skipToContent", state.settings.interfaceLanguage)}
+      </a>
       <UpdateChecker />
       <ToastContainer />
       <Sidebar
@@ -244,7 +247,9 @@ export default function App() {
         aiMode={state.settings.mode}
       />
       <main
-        className={`flex-1 min-w-0 h-full pt-[72px] md:pt-7 px-4 sm:px-6 lg:px-8 pb-6 bg-bg ${
+        id="main-content"
+        tabIndex={-1}
+        className={`flex-1 min-w-0 h-full pt-[72px] md:pt-7 px-4 sm:px-6 lg:px-8 pb-6 bg-bg outline-none ${
           state.view === "manager"
             ? "flex flex-col overflow-hidden"
             : state.view === "personas"
@@ -269,6 +274,7 @@ export default function App() {
               onNewAdaptation={handleNewAdaptation}
               onLoadHistory={handleLoadHistory}
               onDeleteHistory={handleDeleteHistory}
+              onNavigate={handleSetView}
             />
           )}
           {state.view === "personas" && (
@@ -305,6 +311,7 @@ export default function App() {
               onDeleteHistory={handleDeleteHistory}
               onClearHistory={handleClearHistory}
               onExport={handleExport}
+              onNewAdaptation={handleNewAdaptation}
             />
           )}
           {state.view === "manager" && (
