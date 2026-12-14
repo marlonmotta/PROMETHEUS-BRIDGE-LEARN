@@ -10,6 +10,7 @@
     "web"
   ],
   "scripts": {
+    "prepare": "husky",
     "dev": "npm run dev -w web",
     "build": "npm run build -w web",
     "test": "npm run test -w web && npm run test -w interface",
@@ -17,9 +18,14 @@
     "lint": "npm run lint -w web && npm run lint -w interface",
     "lint:shared": "npx eslint -c web/eslint.config.js packages/shared/src/",
     "typecheck": "npx tsc --noEmit -p web && npx tsc --noEmit -p interface",
-    "typecheck:shared": "npx tsc --noEmit -p packages/shared"
+    "typecheck:shared": "npx tsc --noEmit -p packages/shared",
+    "validate:personas": "node scripts/validate-personas.mjs"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
     "typescript": "^6.0.3"
   }
 }
