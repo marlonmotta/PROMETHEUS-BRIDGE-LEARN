@@ -11,7 +11,8 @@
 
 import type { Persona } from "@pbl/shared/constants";
 import type { IAppService, AIRequest } from "./types";
-import { downloadBlob } from "./web-exporters";
+import { downloadBlob } from "./download-blob";
+import { textToHtml } from "@pbl/shared/export";
 import { t as tStandalone, getLocale } from "@pbl/shared/i18n";
 
 const GITHUB_RAW_DIRECT =
@@ -105,9 +106,13 @@ export class WebAdapter implements IAppService {
         console.warn(tStandalone("dev.cacheCorrupted", getLocale()), e);
       }
 
-      // Atualiza cache com timestamp
-      localStorage.setItem("pbl_personas_cache", JSON.stringify(personas));
-      localStorage.setItem("pbl_personas_cache_ts", String(Date.now()));
+      // Atualiza cache com timestamp (protegido contra QuotaExceededError)
+      try {
+        localStorage.setItem("pbl_personas_cache", JSON.stringify(personas));
+        localStorage.setItem("pbl_personas_cache_ts", String(Date.now()));
+      } catch (e) {
+        console.warn(tStandalone("dev.saveCacheFailed", getLocale()), e);
+      }
       return personas;
     } catch (e) {
       console.warn(tStandalone("dev.remoteLoadFailed", getLocale()), e);
@@ -165,7 +170,13 @@ export class WebAdapter implements IAppService {
     try {
       const cached = localStorage.getItem("pbl_personas_cache");
       const personas: Persona[] = cached ? JSON.parse(cached) : [];
-      personas.push({ ...persona, _source: "local" });
+      const idx = personas.findIndex((p) => p.meta?.id === persona.meta.id);
+      const entry: Persona = { ...persona, _source: "local" };
+      if (idx >= 0) {
+        personas[idx] = entry;
+      } else {
+        personas.push(entry);
+      }
       localStorage.setItem("pbl_personas_cache", JSON.stringify(personas));
     } catch (e) {
       console.warn(tStandalone("dev.saveCacheFailed", getLocale()), e);
@@ -280,6 +291,14 @@ export class WebAdapter implements IAppService {
         system: systemPrompt,
         messages: [{ role: "user", content: userContent }],
       }),
+    }).catch((err) => {
+      if (err instanceof DOMException && err.name === "TimeoutError") {
+        throw new Error(tStandalone("errors.timeoutProvider", getLocale(), { provider: "anthropic" }));
+      }
+      if (err instanceof TypeError) {
+        throw new Error(tStandalone("errors.corsError", getLocale()));
+      }
+      throw err;
     });
     if (!resp.ok) {
       throw new Error(`Anthropic ${resp.status}: ${await resp.text()}`);
@@ -294,7 +313,7 @@ export class WebAdapter implements IAppService {
     systemPrompt: string,
     userContent: string,
   ): Promise<string> {
-    const url = `${AI_ENDPOINTS.gemini}${model}:generateContent`;
+    const url = `${AI_ENDPOINTS.gemini}${encodeURIComponent(model)}:generateContent`;
     const resp = await fetch(url, {
       method: "POST",
       signal: AbortSignal.timeout(WebAdapter.AI_TIMEOUT_MS),
@@ -306,6 +325,14 @@ export class WebAdapter implements IAppService {
         system_instruction: { parts: [{ text: systemPrompt }] },
         contents: [{ parts: [{ text: userContent }] }],
       }),
+    }).catch((err) => {
+      if (err instanceof DOMException && err.name === "TimeoutError") {
+        throw new Error(tStandalone("errors.timeoutProvider", getLocale(), { provider: "gemini" }));
+      }
+      if (err instanceof TypeError) {
+        throw new Error(tStandalone("errors.corsError", getLocale()));
+      }
+      throw err;
     });
     if (!resp.ok) {
       throw new Error(`Gemini ${resp.status}: ${await resp.text()}`);
@@ -322,15 +349,27 @@ export class WebAdapter implements IAppService {
   // ── Storage ────────────────────────────────────────────────────────────
 
   async getApiKey(): Promise<string> {
-    return sessionStorage.getItem("pbl_api_key") || "";
+    try {
+      return sessionStorage.getItem("pbl_api_key") || "";
+    } catch {
+      return "";
+    }
   }
 
   async saveApiKey(apiKey: string): Promise<void> {
-    sessionStorage.setItem("pbl_api_key", apiKey);
+    try {
+      sessionStorage.setItem("pbl_api_key", apiKey);
+    } catch {
+      // ignore restricted storage contexts
+    }
   }
 
   async deleteApiKey(): Promise<void> {
-    sessionStorage.removeItem("pbl_api_key");
+    try {
+      sessionStorage.removeItem("pbl_api_key");
+    } catch {
+      // ignore restricted storage contexts
+    }
   }
 
   // ── Export ─────────────────────────────────────────────────────────────
@@ -340,7 +379,7 @@ export class WebAdapter implements IAppService {
     format: string,
     filename: string,
   ): Promise<void> {
-    // DOCX e PDF usam bibliotecas especializadas
+    // DOCX e PDF usam bibliotecas especializadas (lazy-loaded)
     if (format === "docx") {
       const { exportDocx } = await import("./web-exporters");
       return exportDocx(content, filename || "pbl-adaptacao.docx");
@@ -350,9 +389,15 @@ export class WebAdapter implements IAppService {
       return exportPdf(content, filename || "pbl-adaptacao.pdf");
     }
 
+    // HTML converte Markdown em documento HTML formatado (exceto se já for HTML completo)
+    const finalContent =
+      format === "html" && !/^\s*<!doctype html/i.test(content)
+        ? textToHtml(content)
+        : content;
+
     // TXT, MD, HTML - download via Blob
     const mime = MIME_TYPES[format] || "text/plain";
-    const blob = new Blob([content], { type: mime });
+    const blob = new Blob([finalContent], { type: `${mime};charset=utf-8` });
     downloadBlob(blob, filename || `pbl-adaptacao.${format}`);
   }
 }

@@ -15,6 +15,16 @@
 import { marked } from "marked";
 import DOMPurify from "dompurify";
 
+/** Escapa caracteres especiais HTML para evitar XSS em interpolações fora do conteúdo sanitizado. */
+function escapeHtml(text: string): string {
+  return String(text ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 /**
  * Remove o cabeçalho de prova gerado pela IA do conteúdo markdown.
  *
@@ -129,7 +139,7 @@ export function buildExamHtml(
     try {
       parsedHtml = marked.parse(stripped) as string;
     } catch {
-      parsedHtml = `<pre>${stripped}</pre>`;
+      parsedHtml = `<pre>${escapeHtml(stripped)}</pre>`;
     }
     return DOMPurify.sanitize(parsedHtml);
   });
@@ -169,11 +179,23 @@ export function buildExamTemplateHtml(
     htmlTitle: string;
   },
 ): string {
+  const safeLocale = escapeHtml(locale || "pt-BR");
+  const safePersona = escapeHtml(personaName);
+  const safeSubject = escapeHtml(subjectLabel);
+  const safeTitle = escapeHtml(labels.htmlTitle).replace("{{persona}}", safePersona);
+  const safeAdaptedActivity = escapeHtml(labels.adaptedActivity);
+  const safeNameField = escapeHtml(labels.nameField);
+  const safeTeacherField = escapeHtml(labels.teacherField);
+  const safeClassField = escapeHtml(labels.classField);
+  const safeDateField = escapeHtml(labels.dateField);
+  const safeValueField = escapeHtml(labels.valueField);
+  const safeFooter = escapeHtml(labels.footer);
+
   return `<!DOCTYPE html>
-<html lang="${locale}">
+<html lang="${safeLocale}">
 <head>
   <meta charset="UTF-8">
-  <title>${labels.htmlTitle.replace("{{persona}}", personaName)}</title>
+  <title>${safeTitle}</title>
   <style>
     @page {
       size: A4;
@@ -356,15 +378,15 @@ export function buildExamTemplateHtml(
       (htmlSection, index) => `
   ${index > 0 ? '<div style="page-break-before: always;"></div>' : ""}
   <div class="exam-header">
-    <div class="exam-title">${subjectLabel ? subjectLabel + " - " : ""}${labels.adaptedActivity}</div>
+    <div class="exam-title">${safeSubject ? safeSubject + " - " : ""}${safeAdaptedActivity}</div>
     <div class="exam-fields">
-      <div class="exam-field full"><span>${labels.nameField}</span></div>
-      <div class="exam-field full"><span>${labels.teacherField}</span></div>
+      <div class="exam-field full"><span>${safeNameField}</span></div>
+      <div class="exam-field full"><span>${safeTeacherField}</span></div>
       <div class="exam-row">
-        <div class="exam-field"><span>${labels.classField}</span></div>
-        <div class="exam-field"><span>${labels.dateField}</span>____/____/________</div>
+        <div class="exam-field"><span>${safeClassField}</span></div>
+        <div class="exam-field"><span>${safeDateField}</span>____/____/________</div>
       </div>
-      <div class="exam-field full"><span>${labels.valueField}</span> _____</div>
+      <div class="exam-field full"><span>${safeValueField}</span> _____</div>
     </div>
   </div>
   <div class="exam-content">
@@ -374,7 +396,7 @@ export function buildExamTemplateHtml(
     )
     .join("")}
   <div class="exam-footer">
-    ${labels.footer}
+    ${safeFooter}
   </div>
 </body>
 </html>`;

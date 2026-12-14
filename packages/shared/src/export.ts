@@ -56,7 +56,7 @@ function downloadBlob(content: string, filename: string, mimeType: string): void
  * - Linhas em branco → `<br>`
  * - Texto normal → `<p>`
  */
-function textToHtml(content: string): string {
+export function textToHtml(content: string): string {
   const lines = content.split("\n");
   const bodyParts: string[] = [];
   let inUl = false;

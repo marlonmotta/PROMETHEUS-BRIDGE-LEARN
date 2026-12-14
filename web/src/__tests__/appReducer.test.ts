@@ -115,6 +115,16 @@ describe("createInitialState", () => {
     expect(state.favorites).toEqual(new Set());
     expect(state.settings).toEqual(DEFAULT_SETTINGS);
   });
+
+  it("reseta para defaults quando JSON no storage tem tipo invalido", () => {
+    localStorage.setItem("pbl_history", '{"nao":"array"}');
+    localStorage.setItem("pbl_favorites", '"string_solta"');
+    localStorage.setItem("pbl_settings", "[1,2,3]");
+    const state = createInitialState();
+    expect(state.history).toEqual([]);
+    expect(state.favorites).toEqual(new Set());
+    expect(state.settings).toEqual(DEFAULT_SETTINGS);
+  });
 });
 
 describe("appReducer", () => {

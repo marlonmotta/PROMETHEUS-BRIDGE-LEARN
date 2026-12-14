@@ -112,18 +112,21 @@ export default function App() {
       .catch((e) => console.error("[PBL] Falha ao carregar personas:", e))
       .finally(() => setLoadingPersonas(false));
 
-    invoke<boolean>("check_ollama")
-      .then((v) => {
-        if (typeof v === "boolean") dispatch({ type: "SET_OLLAMA_ONLINE", online: v });
-      })
-      .catch(() => dispatch({ type: "SET_OLLAMA_ONLINE", online: false }));
-
     invoke<string>("get_api_key")
       .then((key) => {
         if (key) dispatch({ type: "PATCH_SETTINGS", partial: { apiKey: key } });
       })
       .catch((e) => console.error("[PBL] Falha ao carregar API key:", e));
   }, []);
+
+  // ── Verificação de saúde do Ollama (re-executa quando ollamaUrl muda) ──
+  useEffect(() => {
+    invoke<boolean>("check_ollama", { ollamaUrl: settings.ollamaUrl || undefined })
+      .then((v) => {
+        if (typeof v === "boolean") dispatch({ type: "SET_OLLAMA_ONLINE", online: v });
+      })
+      .catch(() => dispatch({ type: "SET_OLLAMA_ONLINE", online: false }));
+  }, [settings.ollamaUrl]);
 
   // ── Atualização online de personas (uma vez) ──
   useEffect(() => {
@@ -149,7 +152,7 @@ export default function App() {
       );
     }
     if (s.mode === "offline") {
-      invoke<boolean>("check_ollama")
+      invoke<boolean>("check_ollama", { ollamaUrl: s.ollamaUrl || undefined })
         .then((v) => dispatch({ type: "SET_OLLAMA_ONLINE", online: !!v }))
         .catch((e) => console.error("[PBL] Falha ao checar Ollama:", e));
     }

@@ -70,7 +70,17 @@ export function createInitialState(): AppState {
 
   try {
     const raw = storage.get("pbl_history");
-    if (raw) history = JSON.parse(raw);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        history = parsed.filter(
+          (item): item is HistoryItem =>
+            !!item && typeof item === "object" && typeof (item as HistoryItem).persona === "string",
+        );
+      } else {
+        throw new Error("invalid history shape");
+      }
+    }
   } catch {
     console.warn("[PBL] Histórico corrompido - resetando para vazio");
     storage.remove("pbl_history");
@@ -78,7 +88,14 @@ export function createInitialState(): AppState {
 
   try {
     const raw = storage.get("pbl_favorites");
-    if (raw) favorites = new Set(JSON.parse(raw));
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        favorites = new Set(parsed.filter((id): id is string => typeof id === "string"));
+      } else {
+        throw new Error("invalid favorites shape");
+      }
+    }
   } catch {
     console.warn("[PBL] Favoritos corrompidos - resetando para vazio");
     storage.remove("pbl_favorites");
@@ -86,7 +103,14 @@ export function createInitialState(): AppState {
 
   try {
     const raw = storage.get("pbl_settings");
-    if (raw) settings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw), apiKey: "" };
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        settings = { ...DEFAULT_SETTINGS, ...(parsed as Partial<Settings>), apiKey: "" };
+      } else {
+        throw new Error("invalid settings shape");
+      }
+    }
   } catch {
     console.warn("[PBL] Configurações corrompidas - resetando para padrão");
     storage.remove("pbl_settings");

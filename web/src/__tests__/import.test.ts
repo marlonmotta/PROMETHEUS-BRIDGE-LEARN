@@ -183,3 +183,70 @@ describe("extractTextFromImage", () => {
     ).rejects.toThrow(/vazia/i);
   });
 });
+
+/** Monta um ZIP válido com Central Directory e Data Descriptor (compressedSize = 0 no Local Header) */
+function makeStoredZipWithDataDescriptor(filename: string, content: string): ArrayBuffer {
+  const enc = new TextEncoder();
+  const nameBytes = enc.encode(filename);
+  const dataBytes = enc.encode(content);
+
+  // Local file header (30 + nameLen) com bit 3 setado e compressedSize = 0
+  const lhLen = 30 + nameBytes.length;
+  const cdOffset = lhLen + dataBytes.length;
+  const cdLen = 46 + nameBytes.length;
+  const eocdLen = 22;
+
+  const buf = new ArrayBuffer(cdOffset + cdLen + eocdLen);
+  const bytes = new Uint8Array(buf);
+  const view = new DataView(buf);
+
+  // Local File Header
+  view.setUint32(0, 0x04034b50, true);
+  view.setUint16(6, 0x0008, true); // bit 3: Data Descriptor
+  view.setUint16(8, 0, true); // stored
+  view.setUint32(18, 0, true); // compressedSize = 0 no Local Header (como Word/LibreOffice)
+  view.setUint32(22, 0, true);
+  view.setUint16(26, nameBytes.length, true);
+  bytes.set(nameBytes, 30);
+  bytes.set(dataBytes, lhLen);
+
+  // Central Directory Header (com tamanho real)
+  view.setUint32(cdOffset, 0x02014b50, true);
+  view.setUint16(cdOffset + 8, 0x0008, true);
+  view.setUint16(cdOffset + 10, 0, true); // stored
+  view.setUint32(cdOffset + 20, dataBytes.length, true);
+  view.setUint32(cdOffset + 24, dataBytes.length, true);
+  view.setUint16(cdOffset + 28, nameBytes.length, true);
+  view.setUint32(cdOffset + 42, 0, true); // localHeaderOffset
+  bytes.set(nameBytes, cdOffset + 46);
+
+  // End of Central Directory (EOCD)
+  const eocd = cdOffset + cdLen;
+  view.setUint32(eocd, 0x06054b50, true);
+  view.setUint16(eocd + 8, 1, true);
+  view.setUint16(eocd + 10, 1, true);
+  view.setUint32(eocd + 12, cdLen, true);
+  view.setUint32(eocd + 16, cdOffset, true);
+
+  return buf;
+}
+
+describe("extractTextFromFile - ZIP Data Descriptor e entidades XML", () => {
+  it("extrai DOCX cujo Local Header tem compressedSize = 0 (Word/Google Docs)", async () => {
+    const xml =
+      '<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Questão 1: 3 &lt; 5 &amp; 2 &gt; 1</w:t></w:r></w:p></w:body></w:document>';
+    const zipBuf = makeStoredZipWithDataDescriptor("word/document.xml", xml);
+    const file = new File([zipBuf], "prova.docx");
+    const text = await extractTextFromFile(file);
+    expect(text).toContain("Questão 1: 3 < 5 & 2 > 1");
+  });
+
+  it("extrai ODT decodificando entidades XML", async () => {
+    const xml =
+      '<office:document-content><office:body><text:p>A &amp; B &lt; C</text:p></office:body></office:document-content>';
+    const zipBuf = makeStoredZipWithDataDescriptor("content.xml", xml);
+    const file = new File([zipBuf], "atividade.odt");
+    const text = await extractTextFromFile(file);
+    expect(text).toBe("A & B < C");
+  });
+});

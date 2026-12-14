@@ -522,6 +522,8 @@ describe("WebAdapter - edge cases", () => {
     const result = await adapter.addPersonaFromJson(json2);
 
     expect(result.meta.display_name).toBe("Sobrescrita");
+    const stored = JSON.parse(localStorage.getItem("pbl_personas_cache") || "[]");
+    expect(stored.filter((p: { meta?: { id?: string } }) => p.meta?.id === "dup")).toHaveLength(1);
   });
 
   it("loadPersonas usa cache quando dentro do TTL", async () => {
@@ -548,5 +550,19 @@ describe("WebAdapter - edge cases", () => {
     const text = await capturedBlob[0].text();
     expect(text).toContain("こんにちは");
     expect(text).toContain("русский");
+  });
+
+  it("exportFile converte Markdown para HTML formatado quando formato é html", async () => {
+    const capturedBlob: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      capturedBlob.push(blob as Blob);
+      return "blob:fake-html";
+    });
+
+    await adapter.exportFile("# Título\n\nTexto **negrito**", "html", "prova.html");
+    const html = await capturedBlob[0].text();
+    expect(html).toContain("<!DOCTYPE html>");
+    expect(html).toContain("<h1>Título</h1>");
+    expect(html).toContain("<strong>negrito</strong>");
   });
 });

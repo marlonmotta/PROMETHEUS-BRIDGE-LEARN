@@ -91,6 +91,7 @@ export function useGenerate({
         model: payload.model,
         systemPrompt: payload.systemPrompt,
         userContent: payload.rewriteInstruction,
+        ollamaUrl: settings.ollamaUrl || undefined,
       });
       const timeoutPromise = new Promise<never>((_, reject) => {
         timeoutId = setTimeout(

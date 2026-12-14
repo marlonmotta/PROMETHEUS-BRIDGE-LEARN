@@ -96,9 +96,8 @@ export default function WebApp() {
 
   // ── Inicialização ──
   useEffect(() => {
-    // Invalida cache no boot para sempre buscar personas frescas do GitHub.
-    // Se offline, loadPersonas() ainda usa o cache como fallback.
-    service.invalidatePersonasCache();
+    // Usa cache com TTL de 24h no WebAdapter para evitar 220+ requisições ao GitHub a cada reload.
+    // O botão "Buscar novas personas" na Biblioteca invalida o cache sob demanda.
     service
       .loadPersonas()
       .then((raw) => {

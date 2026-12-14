@@ -36,7 +36,7 @@ export default function ManagerView({
       const text = await openFilePicker(".json");
       if (!text) return;
 
-      const json: Persona = await invoke("add_persona_from_json", { json: text });
+      const json: Persona = await invoke("add_persona_from_json", { jsonStr: text });
 
       setPersonas((prev) => {
         const idx = prev.findIndex((p) => p.meta?.id === json.meta?.id);
