@@ -5,7 +5,7 @@ import reactHooks from "eslint-plugin-react-hooks";
 import reactRefresh from "eslint-plugin-react-refresh";
 
 export default [
-  { ignores: ["dist", "node_modules"] },
+  { ignores: ["dist", "node_modules", "playwright-report", "test-results"] },
 
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -54,6 +54,16 @@ export default [
       eqeqeq: ["error", "always"],
       curly: ["error", "multi-line"],
       "no-throw-literal": "error",
+    },
+  },
+  {
+    files: ["playwright.config.ts", "e2e/**/*.ts"],
+    languageOptions: {
+      ecmaVersion: 2022,
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+      },
     },
   },
 ];
