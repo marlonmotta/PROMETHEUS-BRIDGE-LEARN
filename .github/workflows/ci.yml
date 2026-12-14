@@ -60,6 +60,9 @@ jobs:
       - name: Audit production npm dependencies
         run: npm audit --omit=dev --audit-level=high
 
+      - name: Validate personas catalog
+        run: npm run validate:personas
+
       # ── Lint ───────────────────────────────────────────────
       - name: Lint (web)
         run: npm run lint -w web
