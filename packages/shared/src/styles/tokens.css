@@ -324,6 +324,12 @@ select option {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+
+  /* Mantém spinners de carregamento girando suavemente para sinalizar progresso ativo */
+  .animate-spin {
+    animation-duration: 1.5s !important;
+    animation-iteration-count: infinite !important;
+  }
 }
 
 /* ─── Prose (rendered markdown) ────────────────────────────────────── */
