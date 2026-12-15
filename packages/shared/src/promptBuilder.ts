@@ -57,18 +57,18 @@ Professor(a): ______________________________ (deixar em branco para o professor 
 Turma: ____________  Data: ____/____/________
 Nota: _____
 
-[Introdução imersiva: 1-2 parágrafos curtos na voz da persona contextualizando a avaliação e motivando o aluno]
+[Introdução imersiva: 1 parágrafo curto de 2 a 3 linhas na voz da persona contextualizando a avaliação]
 
-[Questões formatadas seguindo a MESMA ORDEM e ESTRUTURA do conteúdo original fornecido, adaptando apenas a linguagem ao universo da persona]
+[Questões formatadas seguindo a MESMA ORDEM, QUANTIDADE e ESTRUTURA do conteúdo original fornecido, adaptando apenas a linguagem ao universo da persona]
 
 REGRAS:
-- Siga a ordem e organização do conteúdo original (se tem seções, mantenha as seções; se tem numeração, mantenha)
-- Adapte a linguagem ao universo da persona nos enunciados, mas o conteúdo acadêmico deve ser preciso
-- Numere todas as questões sequencialmente
-- Para questões de múltipla escolha, use a) b) c) d)
-- Para questões dissertativas, adicione apenas de 3 a 5 linhas em branco para a resposta (NÃO use centenas de underlines/traços).
-- Se o conteúdo original contiver gabarito, inclua-o ao final da prova adaptada
-- IMPORTANTE: Se as regras da persona pedirem para gerar um "simulado limpo" ou "avaliação sem tema" no final, você DEVE separar a versão adaptada da versão limpa escrevendo EXATAMENTE a linha "--- PAGE BREAK ---" (sem aspas) entre as duas provas.`,
+- Siga a ordem, quantidade e organização do conteúdo original (se tem seções, mantenha as seções; se tem numeração, mantenha)
+- Adapte a linguagem ao universo da persona nos enunciados, mas o conteúdo acadêmico e os dados numéricos devem ser idênticos e precisos
+- Numere todas as questões sequencialmente e mantenha o texto enxuto para caber na menor quantidade de páginas possível
+- Para questões de múltipla escolha, use A) B) C) D)
+- Para questões dissertativas, adicione apenas de 3 a 5 linhas em branco para a resposta (NÃO use centenas de underlines/traços)
+- NÃO adicione aulas teóricas antes das questões, NÃO invente questões extras, desafios práticos adicionais, glossário ou simulado paralelo (mesmo que a descrição da persona peça)
+- Inclua gabarito SOMENTE se o conteúdo original já contiver gabarito`,
 
   summary: `FORMATO DE SAÍDA OBRIGATÓRIO - Formate o conteúdo adaptado como um RESUMO DIDÁTICO seguindo EXATAMENTE esta estrutura:
 
@@ -168,6 +168,16 @@ Duração: ____________
 - IMPORTANTE: Se as regras da persona pedirem para gerar um "simulado limpo" no final, separe a versão adaptada da limpa escrevendo EXATAMENTE a linha "--- PAGE BREAK ---" (sem aspas) entre elas.`,
 };
 
+const WRITING_STYLE_RULES = `\nREGRAS OBRIGATÓRIAS DE ESCRITA, TAMANHO E FORMATAÇÃO (têm prioridade sobre seções extras sugeridas pela persona):
+- EXTENSÃO PROPORCIONAL E CONCISÃO: mantenha o texto enxuto e proporcional ao tamanho do material original (uma atividade curta de 3 questões deve caber em 1 página, nunca virar várias páginas).
+- SEM INVENTAR CONTEÚDO EXTRA: quando o material original for uma prova ou conjunto de questões, adapte APENAS as questões fornecidas (mesma quantidade, ordem e alternativas). NÃO crie aulas teóricas antes de cada questão, NÃO adicione desafios/missões extras, NÃO crie glossário nem simulado paralelo e NÃO inclua gabarito se o original não tiver gabarito (salvo se o formato de saída escolhido exigir explicitamente).
+- ABERTURA E FECHAMENTO BREVES: comece com um título principal em Markdown ("# Título da Atividade"), use no máximo 1 parágrafo curto (2 a 3 linhas) na abertura na voz da persona, destaque cada rótulo de questão em negrito ("**Questão 1.**") e feche com 1 frase curta no final.
+- NÃO use emojis, símbolos decorativos ou emoticons em nenhuma parte do texto (nem em títulos, listas ou dicas).
+- Use travessão (—) apenas quando realmente necessário (por exemplo, para abrir fala de diálogo). Prefira vírgulas, dois-pontos, parênteses ou ponto final para manter a leitura natural.
+- Escreva fórmulas e contas em texto simples legível (ex.: Velocidade Média = Distância / Tempo, 200 × 15 ÷ 100), SEM usar sintaxe LaTeX (não use $$, $, \\frac, \\text).
+- NÃO use crases (\`) em números, operações, unidades ou porcentagens (escreva 15%, km/h e 2.500 - 1.750 como texto normal).
+- Revise ortografia, acentuação, concordância e consistência dos nomes/termos antes de finalizar, garantindo um texto limpo e pronto para impressão.`;
+
 /**
  * Constrói o payload completo para invocação da IA.
  *
@@ -228,6 +238,7 @@ export function buildPromptPayload(
       ? `\nAdaptação para ${subjectLabel}: ${subjectAdaptation}`
       : "",
     difficultyInstruction ? `\nNível: ${difficultyInstruction}` : "",
+    WRITING_STYLE_RULES,
     `\n\n<CONTEUDO_ORIGINAL>\n${content || "[Nenhum conteúdo fornecido]"}\n</CONTEUDO_ORIGINAL>`,
   ].join("");
 

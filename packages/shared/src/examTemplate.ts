@@ -14,6 +14,7 @@
 
 import { marked } from "marked";
 import DOMPurify from "dompurify";
+import { cleanExportText } from "./export";
 
 /** Escapa caracteres especiais HTML para evitar XSS em interpolações fora do conteúdo sanitizado. */
 function escapeHtml(text: string): string {
@@ -134,7 +135,7 @@ export function buildExamHtml(
   const sections = content.split(/--- PAGE BREAK ---/gi);
   
   const sanitizedSectionsHtml = sections.map((section) => {
-    const stripped = stripExamHeader(section);
+    const stripped = cleanExportText(stripExamHeader(section)).replace(/`([^`\n]+)`/g, "$1");
     let parsedHtml: string;
     try {
       parsedHtml = marked.parse(stripped) as string;
