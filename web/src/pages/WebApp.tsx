@@ -250,6 +250,23 @@ export default function WebApp() {
 
   const { handleImportFile } = useImportFile({ settings: state.settings, dispatch });
 
+  const handleListModels = useCallback(
+    (provider: string, apiKey: string, ollamaUrl?: string) =>
+      service.listModels(provider, apiKey, ollamaUrl),
+    [service],
+  );
+
+  const handleTestConnection = useCallback(
+    (params: {
+      mode: "offline" | "online";
+      provider: string;
+      apiKey: string;
+      model: string;
+      ollamaUrl?: string;
+    }) => service.testConnection(params),
+    [service],
+  );
+
   // ── Callbacks estáveis (evitam re-render em cascata ao digitar) ──
   const handleSetView = useCallback((v: View) => dispatch({ type: "SET_VIEW", view: v }), []);
   const handleNewAdaptation = useCallback(() => dispatch({ type: "SET_VIEW", view: "personas" }), []);
@@ -478,6 +495,8 @@ export default function WebApp() {
               onDeleteHistory={handleDeleteHistory}
               onClearHistory={handleClearHistory}
               onDeleteApiKey={() => service.deleteApiKey?.().catch((e: unknown) => console.warn("[PBL] Falha ao limpar API key:", e))}
+              onListModels={handleListModels}
+              onTestConnection={handleTestConnection}
             />
           )}
         </div>

@@ -18,6 +18,8 @@ describe("IAppService - contrato", () => {
     expect(typeof adapter.addPersonaFromJson).toBe("function");
     expect(typeof adapter.invokeAI).toBe("function");
     expect(typeof adapter.checkOllama).toBe("function");
+    expect(typeof adapter.listModels).toBe("function");
+    expect(typeof adapter.testConnection).toBe("function");
     expect(typeof adapter.getApiKey).toBe("function");
     expect(typeof adapter.saveApiKey).toBe("function");
     expect(typeof adapter.deleteApiKey).toBe("function");

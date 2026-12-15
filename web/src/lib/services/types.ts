@@ -8,6 +8,7 @@
  */
 
 import type { Persona } from "@pbl/shared/constants";
+import type { ConnectionTestResult, ProviderModel } from "@pbl/shared/models";
 
 /** Parâmetros para invocação de IA */
 export interface AIRequest {
@@ -17,6 +18,15 @@ export interface AIRequest {
   model: string;
   systemPrompt: string;
   userContent: string;
+}
+
+/** Parâmetros para o mini teste de conexão nas configurações */
+export interface TestConnectionRequest {
+  mode: "offline" | "online";
+  provider: string;
+  apiKey: string;
+  model: string;
+  ollamaUrl?: string;
 }
 
 /** Interface do serviço de aplicação */
@@ -31,6 +41,8 @@ export interface IAppService {
   // ── AI ──
   invokeAI(params: AIRequest): Promise<string>;
   checkOllama(): Promise<boolean>;
+  listModels(provider: string, apiKey: string, ollamaUrl?: string): Promise<ProviderModel[]>;
+  testConnection(params: TestConnectionRequest): Promise<ConnectionTestResult>;
 
   // ── Storage ──
   getApiKey(): Promise<string>;

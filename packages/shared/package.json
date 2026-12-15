@@ -5,10 +5,12 @@
   "type": "module",
   "exports": {
     "./constants": "./src/constants.ts",
+    "./models": "./src/models.ts",
     "./promptBuilder": "./src/promptBuilder.ts",
     "./appReducer": "./src/appReducer.ts",
     "./components/Icon": "./src/components/Icon.tsx",
     "./components/Select": "./src/components/Select.tsx",
+    "./components/ModelPicker": "./src/components/ModelPicker.tsx",
     "./components/ConfirmDialog": "./src/components/ConfirmDialog.tsx",
     "./components/ExportMenu": "./src/components/ExportMenu.tsx",
     "./components/PersonaAvatar": "./src/components/PersonaAvatar.tsx",
