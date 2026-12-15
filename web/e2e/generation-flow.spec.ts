@@ -107,7 +107,9 @@ test.describe("Fluxo de Geracao e Navegacao", () => {
     await page.goto("/app");
 
     await page.getByRole("button", { name: /Nova Adaptação/i }).first().click();
-    await expect(page.getByText(/Naruto Uzumaki/i).first()).toBeVisible();
+    await expect(
+      page.locator("button:visible", { hasText: /Naruto Uzumaki/i }).first(),
+    ).toBeVisible();
 
     await page
       .getByPlaceholder(/Cole ou digite/i)

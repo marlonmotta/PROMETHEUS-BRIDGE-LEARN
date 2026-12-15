@@ -96,7 +96,7 @@ test.describe("PBL Web — Fluxos E2E criticos", () => {
     await page.getByRole("button", { name: /Nova Adaptação/i }).first().click();
 
     // Verifica persona mockada carregada e usa exemplo pronto
-    await expect(page.getByText(/Goku/i).first()).toBeVisible();
+    await expect(page.locator("button:visible", { hasText: /Goku/i }).first()).toBeVisible();
     await page.getByRole("button", { name: /Usar exemplo/i }).click();
 
     // Gera prompt no Modo Manual
