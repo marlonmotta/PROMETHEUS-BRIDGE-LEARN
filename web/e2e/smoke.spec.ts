@@ -113,8 +113,7 @@ test.describe("PBL Web — Fluxos E2E criticos", () => {
     await page.goto("/app");
 
     await page.getByRole("button", { name: /Configurações/i }).first().click();
-    await page.getByRole("button", { name: /^Claro$/i }).click();
-    await page.getByRole("button", { name: /Salvar configurações/i }).click();
+    await page.getByRole("radio", { name: /^Claro$/i }).click();
 
     await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
 
