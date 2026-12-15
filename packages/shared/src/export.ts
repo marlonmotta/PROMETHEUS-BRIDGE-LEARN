@@ -13,6 +13,158 @@
 
 import { t as tStandalone, getLocale } from "./i18n";
 
+function isEmojiCodePoint(cp: number): boolean {
+  return (
+    cp === 0xfe0e ||
+    cp === 0xfe0f ||
+    cp === 0x200d ||
+    cp === 0x20e3 ||
+    (cp >= 0x2300 && cp <= 0x23ff) ||
+    (cp >= 0x2600 && cp <= 0x27bf) ||
+    (cp >= 0x2b00 && cp <= 0x2bff) ||
+    (cp >= 0x1f000 && cp <= 0x1faff) ||
+    (cp >= 0xe0020 && cp <= 0xe007f)
+  );
+}
+
+/** Remove emojis/pictogramas preservando acentos, CJK, cirílico e símbolos matemáticos básicos. */
+export function stripEmojis(text: string): string {
+  let filtered = "";
+  for (const ch of text) {
+    const cp = ch.codePointAt(0);
+    if (cp !== undefined && !isEmojiCodePoint(cp)) {
+      filtered += ch;
+    }
+  }
+  return filtered.replace(/ {2,}/g, " ").trim();
+}
+
+function extractBraced(s: string): [string, string] | null {
+  if (!s.startsWith("{")) return null;
+  let depth = 0;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === "{") depth++;
+    else if (s[i] === "}") {
+      depth--;
+      if (depth === 0) return [s.slice(1, i), s.slice(i + 1)];
+    }
+  }
+  return null;
+}
+
+function convertLatexExpr(expr: string): string {
+  let s = expr
+    .trim()
+    .replace(/\\(left|right|quad|qquad|,|;|:|!)/g, " ");
+
+  for (const cmd of [
+    "\\text",
+    "\\mathrm",
+    "\\mathbf",
+    "\\textbf",
+    "\\textit",
+    "\\operatorname",
+  ]) {
+    let idx = s.indexOf(cmd);
+    while (idx !== -1) {
+      const after = s.slice(idx + cmd.length).trimStart();
+      const braced = extractBraced(after);
+      if (!braced) break;
+      s = s.slice(0, idx) + braced[0] + braced[1];
+      idx = s.indexOf(cmd);
+    }
+  }
+
+  let fracIdx = s.indexOf("\\frac");
+  while (fracIdx !== -1) {
+    const after = s.slice(fracIdx + 5).trimStart();
+    const num = extractBraced(after);
+    if (!num) break;
+    const den = extractBraced(num[1].trimStart());
+    if (!den) break;
+    s = `${s.slice(0, fracIdx)}${convertLatexExpr(num[0])} / ${convertLatexExpr(den[0])}${den[1]}`;
+    fracIdx = s.indexOf("\\frac");
+  }
+
+  let sqrtIdx = s.indexOf("\\sqrt");
+  while (sqrtIdx !== -1) {
+    const after = s.slice(sqrtIdx + 5).trimStart();
+    const inner = extractBraced(after);
+    if (!inner) break;
+    const clean = convertLatexExpr(inner[0]);
+    const formatted = clean.includes(" ") ? `√(${clean})` : `√${clean}`;
+    s = `${s.slice(0, sqrtIdx)}${formatted}${inner[1]}`;
+    sqrtIdx = s.indexOf("\\sqrt");
+  }
+
+  const symbols: [string, string][] = [
+    ["\\times", "×"],
+    ["\\div", "÷"],
+    ["\\cdot", "·"],
+    ["\\pm", "±"],
+    ["\\leq", "≤"],
+    ["\\le", "≤"],
+    ["\\geq", "≥"],
+    ["\\ge", "≥"],
+    ["\\neq", "≠"],
+    ["\\ne", "≠"],
+    ["\\approx", "≈"],
+    ["\\infty", "∞"],
+    ["\\pi", "π"],
+    ["\\rightarrow", "->"],
+    ["\\to", "->"],
+    ["\\%", "%"],
+  ];
+  for (const [from, to] of symbols) {
+    s = s.replaceAll(from, to);
+  }
+
+  return s.replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
+}
+
+/** Converte fórmulas LaTeX (`$$...$$`, `$...$`) em texto simples legível sem tocar valores monetários (`R$ 200`). */
+export function convertLatexToReadable(text: string): string {
+  // 1. Blocos $$...$$
+  let out = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, inner: string) =>
+    convertLatexExpr(inner),
+  );
+
+  // 2. Inline $...$ (evita confundir com R$ / US$)
+  out = out.replace(/(?<!R|US)\$([^\n$]+?)\$/g, (full, inner: string) => {
+    if (inner.startsWith(" ") || inner.endsWith(" ")) return full;
+    if (/[\\=^_]/.test(inner)) {
+      return convertLatexExpr(inner);
+    }
+    return full;
+  });
+
+  // 3. Comandos LaTeX soltos fora de $
+  if (out.includes("\\frac") || out.includes("\\text{")) {
+    out = out
+      .split("\n")
+      .map((line) =>
+        line.includes("\\frac") || line.includes("\\text{")
+          ? convertLatexExpr(line)
+          : line,
+      )
+      .join("\n");
+  }
+
+  return out;
+}
+
+/** Sanitiza texto para exportação limpa (remove emojis e converte LaTeX para leitura natural). */
+export function cleanExportText(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => {
+      const leading = line.match(/^\s*/)?.[0] ?? "";
+      const cleaned = stripEmojis(convertLatexToReadable(line.trim())).trim();
+      return cleaned ? `${leading}${cleaned}` : "";
+    })
+    .join("\n");
+}
+
 /**
  * MIME types por formato de exportação.
  */
@@ -57,7 +209,7 @@ function downloadBlob(content: string, filename: string, mimeType: string): void
  * - Texto normal → `<p>`
  */
 export function textToHtml(content: string): string {
-  const lines = content.split("\n");
+  const lines = cleanExportText(content).split("\n");
   const bodyParts: string[] = [];
   let inUl = false;
   let inOl = false;
@@ -132,12 +284,13 @@ ${body}
 </html>`;
 }
 
-/** Converte markdown inline para HTML (bold, italic) */
+/** Converte markdown inline para HTML (bold, italic, remove crases literais) */
 function inlineMd(text: string): string {
   return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
+    .replace(/`([^`]+)`/g, "$1")
     .replace(/\*\*\*(.+?)\*\*\*/g, "<strong><em>$1</em></strong>")
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
     .replace(/\*(.+?)\*/g, "<em>$1</em>");

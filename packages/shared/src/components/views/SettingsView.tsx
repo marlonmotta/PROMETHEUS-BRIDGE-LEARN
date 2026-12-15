@@ -14,14 +14,28 @@ import {
   MODEL_PLACEHOLDERS,
   OUTPUT_LANGUAGES,
   getOutputFormats,
-  AVAILABLE_MODELS,
   applyTheme,
   type ThemeMode,
   type Settings,
   type HistoryItem,
 } from "@pbl/shared/constants";
+import {
+  MIN_API_KEY_LENGTH_FOR_DISCOVERY,
+  clearCachedModels,
+  detectProviderFromApiKey,
+  getCachedModels,
+  getFallbackModels,
+  isAuthErrorMessage,
+  normalizeAndFilterModels,
+  providerRequiresApiKeyForModels,
+  setCachedModels,
+  type ConnectionTestResult,
+  type ModelListSource,
+  type ProviderModel,
+} from "@pbl/shared/models";
 import Icon from "@pbl/shared/components/Icon";
 import Select from "@pbl/shared/components/Select";
+import ModelPicker from "@pbl/shared/components/ModelPicker";
 import ConfirmDialog from "@pbl/shared/components/ConfirmDialog";
 import { toast } from "@pbl/shared/components/Toast";
 import { getStorage } from "@pbl/shared/storage";
@@ -36,10 +50,28 @@ interface Props {
   onClearHistory: () => void;
   onDeleteApiKey?: () => void;
   onDownloadLogs?: () => void;
+  onListModels?: (
+    provider: string,
+    apiKey: string,
+    ollamaUrl?: string,
+  ) => Promise<ProviderModel[]>;
+  onTestConnection?: (params: {
+    mode: "offline" | "online";
+    provider: string;
+    apiKey: string;
+    model: string;
+    ollamaUrl?: string;
+  }) => Promise<ConnectionTestResult>;
   platform?: "Web" | "Desktop";
 }
 
 type SettingsTab = "general" | "ai" | "data";
+type ModelFetchStatus = "idle" | "loading" | "ready" | "auth-error" | "error";
+type TestConnectionState =
+  | { status: "idle" }
+  | { status: "testing" }
+  | { status: "success"; result: ConnectionTestResult }
+  | { status: "error"; message: string };
 
 const INPUT_CLASS =
   "pbl-field h-10 bg-bg border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] px-3.5";
@@ -52,6 +84,8 @@ export default memo(function SettingsView({
   onClearHistory,
   onDeleteApiKey,
   onDownloadLogs,
+  onListModels,
+  onTestConnection,
   platform = "Web",
 }: Props) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("general");
@@ -59,6 +93,16 @@ export default memo(function SettingsView({
   const [showApiKey, setShowApiKey] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [discoveredModels, setDiscoveredModels] = useState<ProviderModel[]>(() =>
+    getFallbackModels(settings.provider),
+  );
+  const [modelSource, setModelSource] = useState<ModelListSource>("fallback");
+  const [modelStatus, setModelStatus] = useState<ModelFetchStatus>("idle");
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [ollamaModels, setOllamaModels] = useState<ProviderModel[]>([]);
+  const [ollamaLoading, setOllamaLoading] = useState(false);
+  const [ollamaRefreshNonce, setOllamaRefreshNonce] = useState(0);
+  const [testState, setTestState] = useState<TestConnectionState>({ status: "idle" });
   const { t } = useI18n();
 
   const langId = useId();
@@ -72,6 +116,11 @@ export default memo(function SettingsView({
   const tabBaseId = useId();
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const prevSettingsRef = useRef<Settings>(settings);
+  const modelsByProviderRef = useRef<Record<string, string>>({
+    [settings.provider]: settings.model,
+  });
+  const forceCloudRefreshRef = useRef(false);
+  const forceOllamaRefreshRef = useRef(false);
 
   useEffect(() => {
     const prevProp = prevSettingsRef.current;
@@ -106,6 +155,219 @@ export default memo(function SettingsView({
 
   function update(partial: Partial<Settings>) {
     setLocal((s) => ({ ...s, ...partial }));
+  }
+
+  function handleProviderChange(nextProvider: string) {
+    modelsByProviderRef.current[local.provider] = local.model;
+    const remembered = modelsByProviderRef.current[nextProvider];
+    const nextModel =
+      remembered !== undefined
+        ? remembered
+        : MODEL_PLACEHOLDERS[nextProvider] || "";
+    update({ provider: nextProvider, model: nextModel });
+  }
+
+  // ── Descoberta automática de modelos na nuvem (debounced + cache) ──
+  useEffect(() => {
+    const provider = local.provider;
+    const trimmedKey = local.apiKey.trim();
+    const forceRefresh = forceCloudRefreshRef.current;
+    forceCloudRefreshRef.current = false;
+
+    if (activeTab !== "ai" || local.mode !== "online" || !onListModels) {
+      setDiscoveredModels(getFallbackModels(provider));
+      setModelSource("fallback");
+      setModelStatus("idle");
+      return;
+    }
+
+    if (
+      providerRequiresApiKeyForModels(provider) &&
+      trimmedKey.length < MIN_API_KEY_LENGTH_FOR_DISCOVERY
+    ) {
+      setDiscoveredModels(getFallbackModels(provider));
+      setModelSource("fallback");
+      setModelStatus("idle");
+      return;
+    }
+
+    if (!forceRefresh) {
+      const cached = getCachedModels(provider, trimmedKey);
+      if (cached) {
+        setDiscoveredModels(cached.models);
+        setModelSource("cache");
+        setModelStatus("ready");
+        return;
+      }
+    }
+
+    // Troca imediata para fallback do provedor atual enquanto carrega
+    setDiscoveredModels(getFallbackModels(provider));
+    setModelSource("fallback");
+
+    let cancelled = false;
+    const delayMs =
+      forceRefresh || (!providerRequiresApiKeyForModels(provider) && !trimmedKey)
+        ? 0
+        : 650;
+
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      setModelStatus("loading");
+
+      onListModels(provider, trimmedKey)
+        .then((raw) => {
+          if (cancelled) return;
+          const normalized = normalizeAndFilterModels(provider, raw);
+          if (normalized.length > 0) {
+            setCachedModels(provider, trimmedKey, normalized);
+            setDiscoveredModels(normalized);
+            setModelSource("api");
+          } else {
+            setDiscoveredModels(getFallbackModels(provider));
+            setModelSource("fallback");
+          }
+          setModelStatus("ready");
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setDiscoveredModels(getFallbackModels(provider));
+          setModelSource("fallback");
+          setModelStatus(isAuthErrorMessage(err) ? "auth-error" : "error");
+        });
+    }, delayMs);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    activeTab,
+    local.mode,
+    local.provider,
+    local.apiKey,
+    onListModels,
+    refreshNonce,
+  ]);
+
+  // ── Descoberta de modelos locais instalados no Ollama (/api/tags) ──
+  useEffect(() => {
+    const forceRefresh = forceOllamaRefreshRef.current;
+    forceOllamaRefreshRef.current = false;
+
+    if (
+      activeTab !== "ai" ||
+      local.mode !== "offline" ||
+      !ollamaOnline ||
+      !onListModels
+    ) {
+      return;
+    }
+
+    const urlKey = local.ollamaUrl.trim() || "http://localhost:11434";
+    if (!forceRefresh) {
+      const cached = getCachedModels("ollama", urlKey);
+      if (cached) {
+        setOllamaModels(cached.models);
+        return;
+      }
+    }
+
+    let cancelled = false;
+    const delayMs = forceRefresh ? 0 : 350;
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      setOllamaLoading(true);
+      onListModels("ollama", "", urlKey)
+        .then((raw) => {
+          if (cancelled) return;
+          const normalized = normalizeAndFilterModels("ollama", raw);
+          setCachedModels("ollama", urlKey, normalized);
+          setOllamaModels(normalized);
+        })
+        .catch(() => {
+          if (!cancelled) setOllamaModels([]);
+        })
+        .finally(() => {
+          if (!cancelled) setOllamaLoading(false);
+        });
+    }, delayMs);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    activeTab,
+    local.mode,
+    local.ollamaUrl,
+    ollamaOnline,
+    onListModels,
+    ollamaRefreshNonce,
+  ]);
+
+  const providerLabels: Record<string, string> = useMemo(
+    () => ({
+      openai: t("settings.providerOpenAI"),
+      anthropic: t("settings.providerAnthropic"),
+      openrouter: t("settings.providerOpenRouter"),
+      groq: t("settings.providerGroq"),
+      gemini: t("settings.providerGemini"),
+    }),
+    [t],
+  );
+
+  const detectedProvider = useMemo(
+    () => detectProviderFromApiKey(local.apiKey),
+    [local.apiKey],
+  );
+
+  const canRefreshCloud =
+    Boolean(onListModels) &&
+    (!providerRequiresApiKeyForModels(local.provider) ||
+      local.apiKey.trim().length >= MIN_API_KEY_LENGTH_FOR_DISCOVERY);
+
+  function handleManualRefreshCloud() {
+    clearCachedModels(local.provider);
+    forceCloudRefreshRef.current = true;
+    setRefreshNonce((n) => n + 1);
+  }
+
+  function handleManualRefreshOllama() {
+    clearCachedModels("ollama");
+    forceOllamaRefreshRef.current = true;
+    setOllamaRefreshNonce((n) => n + 1);
+  }
+
+  // Limpa resultado do teste anterior quando parâmetros de conexão mudam
+  useEffect(() => {
+    setTestState({ status: "idle" });
+  }, [
+    local.mode,
+    local.provider,
+    local.model,
+    local.apiKey,
+    local.ollamaModel,
+    local.ollamaUrl,
+  ]);
+
+  async function handleRunConnectionTest(mode: "offline" | "online") {
+    if (!onTestConnection || testState.status === "testing") return;
+    setTestState({ status: "testing" });
+    try {
+      const result = await onTestConnection({
+        mode,
+        provider: mode === "offline" ? "ollama" : local.provider,
+        apiKey: mode === "offline" ? "" : local.apiKey.trim(),
+        model: mode === "offline" ? local.ollamaModel.trim() : local.model.trim(),
+        ollamaUrl: mode === "offline" ? local.ollamaUrl.trim() : undefined,
+      });
+      setTestState({ status: "success", result });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : String(err || t("errors.unknownError"));
+      setTestState({ status: "error", message: msg });
+    }
   }
 
   function save() {
@@ -422,19 +684,60 @@ export default memo(function SettingsView({
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
                 <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor={ollamaModelId}
-                    className="text-[12px] text-txt-2 font-medium"
-                  >
-                    {t("settings.ollamaModel")}
-                  </label>
-                  <input
-                    id={ollamaModelId}
-                    value={local.ollamaModel}
-                    onChange={(e) => update({ ollamaModel: e.target.value })}
-                    placeholder={t("settings.ollamaModelPlaceholder")}
-                    className={`${INPUT_CLASS} font-mono`}
-                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={ollamaModelId}
+                      className="text-[12px] text-txt-2 font-medium"
+                    >
+                      {t("settings.ollamaModel")}
+                    </label>
+                    {ollamaOnline && onListModels && (
+                      <button
+                        type="button"
+                        onClick={handleManualRefreshOllama}
+                        disabled={ollamaLoading}
+                        className="inline-flex items-center gap-1 text-[11px] text-txt-3 hover:text-accent transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        <Icon
+                          name="refresh"
+                          size={11}
+                          className={ollamaLoading ? "animate-spin" : ""}
+                        />
+                        <span>{t("settings.refreshModels")}</span>
+                      </button>
+                    )}
+                  </div>
+                  {ollamaOnline && ollamaModels.length > 0 ? (
+                    <ModelPicker
+                      id={ollamaModelId}
+                      value={local.ollamaModel}
+                      models={ollamaModels}
+                      onChange={(ollamaModel) => update({ ollamaModel })}
+                      placeholder={t("settings.selectModel")}
+                      customInputPlaceholder={t("settings.ollamaModelPlaceholder")}
+                      ariaLabel={t("settings.ollamaModel")}
+                      loading={ollamaLoading}
+                    />
+                  ) : (
+                    <input
+                      id={ollamaModelId}
+                      value={local.ollamaModel}
+                      onChange={(e) => update({ ollamaModel: e.target.value })}
+                      placeholder={t("settings.ollamaModelPlaceholder")}
+                      className={`${INPUT_CLASS} font-mono`}
+                    />
+                  )}
+                  {ollamaOnline && onListModels && (
+                    <p className="text-[11px] text-txt-3">
+                      {ollamaLoading
+                        ? t("settings.refreshingModels")
+                        : ollamaModels.length > 0
+                          ? t("settings.modelsStatusOllamaCount", {
+                              count: String(ollamaModels.length),
+                            })
+                          : t("settings.modelsStatusOllamaEmpty")}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label
@@ -452,18 +755,60 @@ export default memo(function SettingsView({
                   />
                 </div>
               </div>
-              <div className="flex items-center gap-2 text-[13px] text-txt-2 pt-2">
-                <span
-                  className={`w-2 h-2 rounded-full inline-block ${
-                    ollamaOnline ? "bg-ok" : "bg-danger"
-                  }`}
-                />
-                <span>
-                  {ollamaOnline
-                    ? t("settings.ollamaDetected", { url: local.ollamaUrl })
-                    : t("settings.ollamaNotDetected")}
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <div className="flex items-center gap-2 text-[13px] text-txt-2">
+                  <span
+                    className={`w-2 h-2 rounded-full inline-block ${
+                      ollamaOnline ? "bg-ok" : "bg-danger"
+                    }`}
+                  />
+                  <span>
+                    {ollamaOnline
+                      ? t("settings.ollamaDetected", { url: local.ollamaUrl })
+                      : t("settings.ollamaNotDetected")}
+                  </span>
+                </div>
+                {ollamaOnline && onTestConnection && (
+                  <button
+                    type="button"
+                    onClick={() => handleRunConnectionTest("offline")}
+                    disabled={testState.status === "testing"}
+                    className="pbl-btn-secondary h-9 px-3.5 text-[12px] shrink-0 disabled:opacity-50"
+                  >
+                    <Icon
+                      name={testState.status === "testing" ? "refresh" : "bolt"}
+                      size={13}
+                      className={testState.status === "testing" ? "animate-spin" : ""}
+                    />
+                    {testState.status === "testing"
+                      ? t("settings.testingConnection")
+                      : t("settings.testConnection")}
+                  </button>
+                )}
               </div>
+              {testState.status === "success" && (
+                <div
+                  role="status"
+                  className="mt-3 px-3 py-2 rounded-sm bg-ok/10 border border-ok/30 text-[12px] text-ok flex items-center gap-2"
+                >
+                  <Icon name="check" size={13} className="shrink-0" />
+                  <span>
+                    {t("settings.testConnectionSuccess", {
+                      model: testState.result.model,
+                      ms: String(testState.result.latencyMs),
+                    })}
+                  </span>
+                </div>
+              )}
+              {testState.status === "error" && (
+                <div
+                  role="alert"
+                  className="mt-3 px-3 py-2 rounded-sm bg-danger/10 border border-danger/30 text-[12px] text-danger flex items-start gap-2"
+                >
+                  <Icon name="alert-triangle" size={13} className="shrink-0 mt-0.5" />
+                  <span>{testState.message}</span>
+                </div>
+              )}
             </div>
           )}
 
@@ -484,7 +829,7 @@ export default memo(function SettingsView({
                     id={providerId}
                     value={local.provider}
                     ariaLabel={t("settings.provider")}
-                    onChange={(provider) => update({ provider })}
+                    onChange={handleProviderChange}
                     options={[
                       { value: "openai", label: t("settings.providerOpenAI") },
                       {
@@ -502,63 +847,99 @@ export default memo(function SettingsView({
                 </div>
 
                 <div className="flex flex-col gap-1.5">
-                  <label
-                    htmlFor={modelId}
-                    className="text-[12px] text-txt-2 font-medium"
-                  >
-                    {t("settings.model")}
-                  </label>
-                  {AVAILABLE_MODELS[local.provider] ? (
-                    <div className="flex flex-col gap-2">
-                      <Select
-                        id={modelId}
-                        value={
-                          AVAILABLE_MODELS[local.provider]?.some(
-                            (m) => m.id === local.model,
-                          ) && local.model !== "custom_other"
-                            ? local.model
-                            : "custom_other"
-                        }
-                        ariaLabel={t("settings.model")}
-                        placeholder={
-                          t("settings.selectModel") || "Selecione um modelo..."
-                        }
-                        onChange={(val) => {
-                          update({ model: val === "custom_other" ? "" : val });
-                        }}
-                        options={AVAILABLE_MODELS[local.provider].map((m) => ({
-                          value: m.id,
-                          label: m.name,
-                        }))}
-                      />
-                      {(!AVAILABLE_MODELS[local.provider]?.some(
-                        (m) => m.id === local.model,
-                      ) ||
-                        local.model === "custom_other") && (
-                        <input
-                          value={
-                            local.model === "custom_other" ? "" : local.model
-                          }
-                          onChange={(e) => update({ model: e.target.value })}
-                          placeholder={
-                            MODEL_PLACEHOLDERS[local.provider] ||
-                            t("settings.modelPlaceholder")
-                          }
-                          className={`${INPUT_CLASS} font-mono`}
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={modelId}
+                      className="text-[12px] text-txt-2 font-medium"
+                    >
+                      {t("settings.model")}
+                    </label>
+                    {canRefreshCloud && (
+                      <button
+                        type="button"
+                        onClick={handleManualRefreshCloud}
+                        disabled={modelStatus === "loading"}
+                        className="inline-flex items-center gap-1 text-[11px] text-txt-3 hover:text-accent transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        <Icon
+                          name="refresh"
+                          size={11}
+                          className={modelStatus === "loading" ? "animate-spin" : ""}
                         />
+                        <span>{t("settings.refreshModels")}</span>
+                      </button>
+                    )}
+                  </div>
+                  <ModelPicker
+                    id={modelId}
+                    value={local.model}
+                    models={discoveredModels}
+                    onChange={(model) => {
+                      modelsByProviderRef.current[local.provider] = model;
+                      update({ model });
+                    }}
+                    placeholder={t("settings.selectModel")}
+                    customInputPlaceholder={
+                      MODEL_PLACEHOLDERS[local.provider] ||
+                      t("settings.modelPlaceholder")
+                    }
+                    ariaLabel={t("settings.model")}
+                    loading={modelStatus === "loading"}
+                  />
+                  {onListModels && (
+                    <p
+                      className={`text-[11px] flex items-center gap-1.5 ${
+                        modelStatus === "auth-error"
+                          ? "text-danger"
+                          : modelStatus === "error"
+                            ? "text-gold"
+                            : modelStatus === "ready" && modelSource !== "fallback"
+                              ? "text-ok"
+                              : "text-txt-3"
+                      }`}
+                    >
+                      {modelStatus === "loading" && (
+                        <>
+                          <Icon name="refresh" size={11} className="animate-spin shrink-0" />
+                          <span>{t("settings.refreshingModels")}</span>
+                        </>
                       )}
-                    </div>
-                  ) : (
-                    <input
-                      id={modelId}
-                      value={local.model}
-                      onChange={(e) => update({ model: e.target.value })}
-                      placeholder={
-                        MODEL_PLACEHOLDERS[local.provider] ||
-                        t("settings.modelPlaceholder")
-                      }
-                      className={`${INPUT_CLASS} font-mono`}
-                    />
+                      {modelStatus === "ready" && modelSource !== "fallback" && (
+                        <>
+                          <span className="w-1.5 h-1.5 rounded-full bg-ok shrink-0" />
+                          <span>
+                            {local.apiKey.trim().length >= MIN_API_KEY_LENGTH_FOR_DISCOVERY &&
+                            providerRequiresApiKeyForModels(local.provider)
+                              ? t("settings.modelsStatusKeyValid", {
+                                  count: String(discoveredModels.length),
+                                })
+                              : modelSource === "cache"
+                                ? t("settings.modelsStatusCacheCount", {
+                                    count: String(discoveredModels.length),
+                                  })
+                                : t("settings.modelsStatusApiCount", {
+                                    count: String(discoveredModels.length),
+                                  })}
+                          </span>
+                        </>
+                      )}
+                      {modelStatus === "auth-error" && (
+                        <>
+                          <Icon name="alert-triangle" size={11} className="shrink-0" />
+                          <span>{t("settings.modelsStatusAuthError")}</span>
+                        </>
+                      )}
+                      {modelStatus === "error" && (
+                        <>
+                          <Icon name="alert-triangle" size={11} className="shrink-0" />
+                          <span>{t("settings.modelsStatusFetchError")}</span>
+                        </>
+                      )}
+                      {modelStatus === "idle" &&
+                        providerRequiresApiKeyForModels(local.provider) && (
+                          <span>{t("settings.modelsStatusEnterKey")}</span>
+                        )}
+                    </p>
                   )}
                 </div>
               </div>
@@ -590,11 +971,84 @@ export default memo(function SettingsView({
                     <Icon name={showApiKey ? "eye-off" : "eye"} size={14} />
                   </button>
                 </div>
+                {detectedProvider &&
+                  detectedProvider !== local.provider &&
+                  providerLabels[detectedProvider] && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-sm bg-bg border border-accent/40 text-[12px]">
+                      <span className="text-txt-2 flex items-center gap-1.5">
+                        <Icon name="info" size={13} className="text-accent shrink-0" />
+                        {t("settings.detectedProviderHint", {
+                          provider: providerLabels[detectedProvider],
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleProviderChange(detectedProvider)}
+                        className="text-accent hover:text-accent-2 font-medium underline underline-offset-4 cursor-pointer"
+                      >
+                        {t("settings.switchProviderAction", {
+                          provider: providerLabels[detectedProvider],
+                        })}
+                      </button>
+                    </div>
+                  )}
                 <p className="text-[12px] text-txt-3 flex items-center gap-1.5 mt-0.5">
                   <Icon name="lock" size={12} className="shrink-0" />
                   <span>{t("settings.apiKeyPrivacyHint")}</span>
                 </p>
               </div>
+
+              {onTestConnection && (
+                <div className="pt-3 border-t border-border space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-[12px] text-txt-3">
+                      {t("settings.testConnectionHint")}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handleRunConnectionTest("online")}
+                      disabled={
+                        !local.apiKey.trim() || testState.status === "testing"
+                      }
+                      className="pbl-btn-secondary h-9 px-3.5 text-[12px] shrink-0 disabled:opacity-50"
+                    >
+                      <Icon
+                        name={testState.status === "testing" ? "refresh" : "bolt"}
+                        size={13}
+                        className={testState.status === "testing" ? "animate-spin" : ""}
+                      />
+                      {testState.status === "testing"
+                        ? t("settings.testingConnection")
+                        : t("settings.testConnection")}
+                    </button>
+                  </div>
+
+                  {testState.status === "success" && (
+                    <div
+                      role="status"
+                      className="px-3 py-2 rounded-sm bg-ok/10 border border-ok/30 text-[12px] text-ok flex items-center gap-2"
+                    >
+                      <Icon name="check" size={13} className="shrink-0" />
+                      <span>
+                        {t("settings.testConnectionSuccess", {
+                          model: testState.result.model,
+                          ms: String(testState.result.latencyMs),
+                        })}
+                      </span>
+                    </div>
+                  )}
+
+                  {testState.status === "error" && (
+                    <div
+                      role="alert"
+                      className="px-3 py-2 rounded-sm bg-danger/10 border border-danger/30 text-[12px] text-danger flex items-start gap-2"
+                    >
+                      <Icon name="alert-triangle" size={13} className="shrink-0 mt-0.5" />
+                      <span>{testState.message}</span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -769,6 +1223,7 @@ export default memo(function SettingsView({
           storage.remove("pbl_favorites");
           storage.remove("pbl_api_key");
           storage.remove("pbl_personas_cache");
+          clearCachedModels();
           onDeleteApiKey?.();
           setConfirmReset(false);
           window.location.reload();

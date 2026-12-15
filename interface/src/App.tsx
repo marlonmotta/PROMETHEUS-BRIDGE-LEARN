@@ -26,6 +26,7 @@
 import { useReducer, useEffect, useCallback, useMemo, useRef, useState } from "react";
 import { invoke } from "./lib/tauri";
 import { SUBJECTS, applyTheme, type Persona, type Settings, type HistoryItem, type View } from "@pbl/shared/constants";
+import type { ConnectionTestResult, ProviderModel } from "@pbl/shared/models";
 import { wrapExamContentWithHeader } from "@pbl/shared/examTemplate";
 import {
   appReducer,
@@ -177,6 +178,34 @@ export default function App() {
   }, [state.selectedPersona, state.subject, state.content, state.result, settings.interfaceLanguage]);
 
   // ── Callbacks estáveis (impedem re-render em cascata no Sidebar e PersonaSelectorPanel) ──
+  const handleListModels = useCallback(
+    (provider: string, apiKey: string, ollamaUrl?: string) =>
+      invoke<ProviderModel[]>("list_models", {
+        provider,
+        apiKey,
+        ollamaUrl: ollamaUrl || undefined,
+      }),
+    [],
+  );
+
+  const handleTestConnection = useCallback(
+    (params: {
+      mode: "offline" | "online";
+      provider: string;
+      apiKey: string;
+      model: string;
+      ollamaUrl?: string;
+    }) =>
+      invoke<ConnectionTestResult>("test_ai_connection", {
+        mode: params.mode,
+        provider: params.provider,
+        apiKey: params.apiKey,
+        model: params.model,
+        ollamaUrl: params.ollamaUrl || undefined,
+      }),
+    [],
+  );
+
   const handleSetView = useCallback((v: View) => dispatch({ type: "SET_VIEW", view: v }), []);
   const handleNewAdaptation = useCallback(() => dispatch({ type: "SET_VIEW", view: "personas" }), []);
   const handleSelectPersona = useCallback((p: Persona) => dispatch({ type: "SET_SELECTED_PERSONA", persona: p }), []);
@@ -344,6 +373,8 @@ export default function App() {
               onDeleteHistory={(i) => dispatch({ type: "DELETE_HISTORY", index: i })}
               onClearHistory={() => dispatch({ type: "CLEAR_HISTORY" })}
               onDeleteApiKey={() => invoke("delete_api_key").catch((e) => console.error("[PBL] Falha ao limpar API key:", e))}
+              onListModels={handleListModels}
+              onTestConnection={handleTestConnection}
               onDownloadLogs={() => {
                 invoke<string>("export_app_logs").then(content => {
                   const blob = new Blob([content], { type: "text/plain;charset=utf-8" });

@@ -9,124 +9,332 @@
  * - **PDF**: biblioteca `jspdf` - gera PDF com suporte a texto longo
  */
 
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, PageBreak } from "docx";
+import {
+  AlignmentType,
+  Document,
+  HeadingLevel,
+  PageBreak,
+  Packer,
+  Paragraph,
+  TextRun,
+} from "docx";
 import { jsPDF } from "jspdf";
+import { cleanExportText } from "@pbl/shared/export";
 import { downloadBlob } from "./download-blob";
 
 export { downloadBlob };
 
-/**
- * Gera um arquivo DOCX a partir de texto e dispara download.
- *
- * Cada linha do conteúdo vira um parágrafo no documento Word.
- * A primeira linha é tratada como título (Heading 1).
- */
+function isExamHeaderLine(trimmed: string): boolean {
+  const plain = trimmed.replace(/\*\*/g, "").trim();
+  const lower = plain.toLowerCase();
+  return (
+    plain.includes("___") &&
+    (lower.startsWith("nome:") ||
+      lower.startsWith("professor") ||
+      lower.startsWith("turma:") ||
+      lower.startsWith("data:") ||
+      lower.startsWith("nota:") ||
+      lower.startsWith("valor:"))
+  );
+}
+
+function splitQuestionPrefix(trimmed: string): [string, string] | null {
+  const match = trimmed.match(
+    /^(?:\*\*)?((?:Quest[ãa]o|Exerc[íi]cio|Pergunta|Atividade)\s+\d+[.:)–—-]?)(?:\*\*)?\s*(.*)$/i,
+  );
+  if (!match) return null;
+  let label = match[1].trim();
+  if (!/[.:)]$/.test(label)) label += ".";
+  return [label, match[2].trim()];
+}
+
+function splitAlternativePrefix(trimmed: string): [string, string] | null {
+  const match = trimmed.match(/^(?:\*\*)?([A-Ea-e]\))(?:\*\*)?\s+(.+)$/);
+  if (!match) return null;
+  return [match[1].toUpperCase(), match[2].trim()];
+}
+
+function looksLikeImplicitTitle(trimmed: string): boolean {
+  const plain = trimmed.replace(/\*\*/g, "").replace(/`/g, "").trim();
+  if (!plain || plain.length > 95) return false;
+  if (
+    /^[#>\-+*]/.test(trimmed) ||
+    splitQuestionPrefix(trimmed) ||
+    splitAlternativePrefix(trimmed)
+  ) {
+    return false;
+  }
+  return !/[.?!]$/.test(plain);
+}
+
 /**
  * Gera um arquivo DOCX a partir de texto com formatação Markdown e dispara download.
  *
- * Parseia formatação inline (**bold**, *italic*) e block-level
- * (# headings, - listas, > blockquotes) para gerar um documento Word
- * com formatação real, alinhado com a versão Rust.
+ * Alinhado visualmente ao exportador Rust: cabeçalho escolar com divisória,
+ * título centralizado, destaque em negrito nas questões (`Questão N.`) e nas
+ * alternativas (`A)`..`E)`), espaçamento confortável e encerramento em itálico.
  */
 export async function exportDocx(
   content: string,
   filename: string,
 ): Promise<void> {
-  const lines = content.split("\n");
+  const lines = cleanExportText(content).split("\n");
   const paragraphs: Paragraph[] = [];
+
+  const stripHeadingMd = (s: string) =>
+    s.replace(/\*\*\*/g, "").replace(/\*\*/g, "").replace(/`/g, "").trim();
+
+  let seenHeader = false;
+  let headerClosed = false;
+  let seenBodyContent = false;
+  let seenQuestions = false;
+  let prevWasAlternative = false;
+
+  const pushDivider = (color = "BBBBBB", before = 80, after = 180) => {
+    paragraphs.push(
+      new Paragraph({
+        children: [
+          new TextRun({
+            text: "────────────────────────────────────────────────────────────────",
+            color,
+            size: 16,
+          }),
+        ],
+        spacing: { before, after },
+      }),
+    );
+  };
+
+  const closeHeaderIfNeeded = () => {
+    if (seenHeader && !headerClosed) {
+      headerClosed = true;
+      pushDivider("BBBBBB", 60, 180);
+    }
+  };
 
   for (const line of lines) {
     const trimmed = line.trim();
+    const leadingSpaces = line.length - line.trimStart().length;
 
-    // Linha vazia
-    if (!trimmed) {
-      paragraphs.push(new Paragraph({ children: [] }));
+    if (!trimmed) continue;
+
+    if (isExamHeaderLine(trimmed) && !headerClosed) {
+      seenHeader = true;
+      paragraphs.push(
+        new Paragraph({
+          children: parseInlineMarkdown(trimmed),
+          spacing: { before: 40, after: 60, line: 276 },
+        }),
+      );
       continue;
     }
 
-    // Quebra de página explícita (paridade com backend Rust)
+    closeHeaderIfNeeded();
+
     if (trimmed === "--- PAGE BREAK ---") {
+      seenHeader = false;
+      headerClosed = false;
+      seenBodyContent = false;
+      seenQuestions = false;
+      prevWasAlternative = false;
       paragraphs.push(new Paragraph({ children: [new PageBreak()] }));
       continue;
     }
 
-    // Separadores
     if (trimmed === "---" || trimmed === "___" || trimmed === "***") {
-      paragraphs.push(new Paragraph({ children: [] }));
+      prevWasAlternative = false;
+      pushDivider("CCCCCC", 100, 100);
       continue;
     }
 
-    // Headings
     if (trimmed.startsWith("# ")) {
-      paragraphs.push(new Paragraph({
-        children: [new TextRun({ text: trimmed.slice(2), bold: true, size: 32 })],
-        heading: HeadingLevel.HEADING_1,
-        spacing: { after: 200 },
-      }));
+      seenBodyContent = true;
+      prevWasAlternative = false;
+      paragraphs.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [
+            new TextRun({
+              text: stripHeadingMd(trimmed.slice(2)),
+              bold: true,
+              size: 30,
+            }),
+          ],
+          heading: HeadingLevel.HEADING_1,
+          spacing: { before: 120, after: 200 },
+        }),
+      );
       continue;
     }
     if (trimmed.startsWith("## ")) {
-      paragraphs.push(new Paragraph({
-        children: [new TextRun({ text: trimmed.slice(3), bold: true, size: 28 })],
-        heading: HeadingLevel.HEADING_2,
-        spacing: { after: 160 },
-      }));
+      seenBodyContent = true;
+      prevWasAlternative = false;
+      paragraphs.push(
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: stripHeadingMd(trimmed.slice(3)),
+              bold: true,
+              size: 26,
+            }),
+          ],
+          heading: HeadingLevel.HEADING_2,
+          spacing: { before: 240, after: 120 },
+        }),
+      );
       continue;
     }
     if (trimmed.startsWith("### ")) {
-      paragraphs.push(new Paragraph({
-        children: [new TextRun({ text: trimmed.slice(4), bold: true, size: 24 })],
-        heading: HeadingLevel.HEADING_3,
-        spacing: { after: 120 },
-      }));
+      seenBodyContent = true;
+      prevWasAlternative = false;
+      paragraphs.push(
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: stripHeadingMd(trimmed.slice(4)),
+              bold: true,
+              size: 24,
+            }),
+          ],
+          heading: HeadingLevel.HEADING_3,
+          spacing: { before: 200, after: 100 },
+        }),
+      );
       continue;
     }
     if (/^#{4,6} /.test(trimmed)) {
-      const text = trimmed.replace(/^#{4,6} /, "");
-      paragraphs.push(new Paragraph({
-        children: [new TextRun({ text, bold: true, size: 22 })],
-        spacing: { after: 100 },
-      }));
+      seenBodyContent = true;
+      prevWasAlternative = false;
+      const text = stripHeadingMd(trimmed.replace(/^#{4,6} /, ""));
+      paragraphs.push(
+        new Paragraph({
+          children: [new TextRun({ text, bold: true, size: 22 })],
+          spacing: { before: 160, after: 80 },
+        }),
+      );
       continue;
     }
 
-    // Blockquote
+    if (!seenBodyContent && seenHeader && looksLikeImplicitTitle(trimmed)) {
+      seenBodyContent = true;
+      prevWasAlternative = false;
+      paragraphs.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [
+            new TextRun({
+              text: stripHeadingMd(trimmed),
+              bold: true,
+              size: 30,
+            }),
+          ],
+          heading: HeadingLevel.HEADING_1,
+          spacing: { before: 80, after: 200 },
+        }),
+      );
+      continue;
+    }
+
+    const qParts = splitQuestionPrefix(trimmed);
+    if (qParts) {
+      seenBodyContent = true;
+      seenQuestions = true;
+      prevWasAlternative = false;
+      const merged = qParts[1] ? `**${qParts[0]}** ${qParts[1]}` : `**${qParts[0]}**`;
+      paragraphs.push(
+        new Paragraph({
+          children: parseInlineMarkdown(merged),
+          spacing: { before: 240, after: 100, line: 276 },
+        }),
+      );
+      continue;
+    }
+
+    const altParts = splitAlternativePrefix(trimmed);
+    if (altParts) {
+      seenBodyContent = true;
+      const beforeSp = prevWasAlternative ? 40 : 80;
+      prevWasAlternative = true;
+      paragraphs.push(
+        new Paragraph({
+          children: parseInlineMarkdown(`**${altParts[0]}** ${altParts[1]}`),
+          indent: { left: 420 },
+          spacing: { before: beforeSp, after: 50, line: 276 },
+        }),
+      );
+      continue;
+    }
+
     if (trimmed.startsWith("> ")) {
-      paragraphs.push(new Paragraph({
-        children: [new TextRun({ text: trimmed.slice(2), italics: true, color: "555555", size: 24 })],
-        indent: { left: 720 },
-        spacing: { after: 120 },
-      }));
+      seenBodyContent = true;
+      prevWasAlternative = false;
+      paragraphs.push(
+        new Paragraph({
+          children: parseInlineMarkdown(trimmed.slice(2), {
+            italics: true,
+            color: "555555",
+          }),
+          indent: { left: 720 },
+          spacing: { before: 100, after: 120, line: 276 },
+        }),
+      );
       continue;
     }
 
-    // Unordered list
     if (/^[-+*] /.test(trimmed) && !trimmed.startsWith("**")) {
+      seenBodyContent = true;
+      prevWasAlternative = false;
       const rest = trimmed.slice(2);
-      paragraphs.push(new Paragraph({
-        children: [new TextRun({ text: "• ", size: 24 }), ...parseInlineMarkdown(rest)],
-        indent: { left: 360 },
-        spacing: { after: 80 },
-      }));
+      paragraphs.push(
+        new Paragraph({
+          children: [new TextRun({ text: "• ", size: 24 }), ...parseInlineMarkdown(rest)],
+          indent: { left: leadingSpaces >= 2 ? 720 : 360 },
+          spacing: { before: 40, after: 60, line: 276 },
+        }),
+      );
       continue;
     }
 
-    // Ordered list (1. item)
     const olMatch = trimmed.match(/^(\d+)\. (.+)/);
     if (olMatch) {
-      paragraphs.push(new Paragraph({
-        children: [new TextRun({ text: `${olMatch[1]}. ` }), ...parseInlineMarkdown(olMatch[2])],
-        indent: { left: 360 },
-        spacing: { after: 80 },
-      }));
+      seenBodyContent = true;
+      seenQuestions = true;
+      prevWasAlternative = false;
+      paragraphs.push(
+        new Paragraph({
+          children: [
+            new TextRun({ text: `${olMatch[1]}. `, bold: true, size: 24 }),
+            ...parseInlineMarkdown(olMatch[2]),
+          ],
+          indent: { left: 240 },
+          spacing: { before: 180, after: 80, line: 276 },
+        }),
+      );
       continue;
     }
 
-    // Texto normal com formatação inline
-    paragraphs.push(new Paragraph({
-      children: parseInlineMarkdown(trimmed),
-      spacing: { after: 120 },
-    }));
+    const isClosing = seenQuestions && prevWasAlternative;
+    seenBodyContent = true;
+    prevWasAlternative = false;
+    if (isClosing) {
+      pushDivider("D0D0D0", 200, 80);
+      paragraphs.push(
+        new Paragraph({
+          children: parseInlineMarkdown(trimmed, {
+            italics: true,
+            color: "555555",
+          }),
+          spacing: { before: 60, after: 100, line: 276 },
+        }),
+      );
+    } else {
+      paragraphs.push(
+        new Paragraph({
+          children: parseInlineMarkdown(trimmed),
+          spacing: { before: 60, after: 140, line: 276 },
+        }),
+      );
+    }
   }
 
   const doc = new Document({
@@ -137,45 +345,53 @@ export async function exportDocx(
   downloadBlob(blob, filename || "pbl-adaptacao.docx");
 }
 
-/** Parseia **bold** e *italic* inline para TextRun[] do docx */
-function parseInlineMarkdown(text: string): TextRun[] {
+/** Parseia **bold**, *italic*, ***ambos*** e remove crases literais para TextRun[] do docx */
+function parseInlineMarkdown(
+  text: string,
+  base: { italics?: boolean; color?: string } = {},
+): TextRun[] {
+  const cleaned = text.replace(/`([^`]+)`/g, "$1");
   const runs: TextRun[] = [];
-  let remaining = text;
+  let remaining = cleaned;
+
+  const makeRun = (t: string, opts: { bold?: boolean; italics?: boolean } = {}) =>
+    new TextRun({
+      text: t,
+      size: 24,
+      bold: opts.bold,
+      italics: opts.italics || base.italics,
+      color: base.color,
+    });
 
   while (remaining.length > 0) {
-    // Bold (**texto**)
-    const boldIdx = remaining.indexOf("**");
-    if (boldIdx !== -1) {
-      if (boldIdx > 0) runs.push(new TextRun({ text: remaining.slice(0, boldIdx), size: 24 }));
-      remaining = remaining.slice(boldIdx + 2);
-      const end = remaining.indexOf("**");
-      if (end !== -1) {
-        runs.push(new TextRun({ text: remaining.slice(0, end), bold: true, size: 24 }));
-        remaining = remaining.slice(end + 2);
-      } else {
-        runs.push(new TextRun({ text: "**", size: 24 }));
-      }
-      continue;
+    const starIdx = remaining.indexOf("*");
+    if (starIdx === -1) {
+      runs.push(makeRun(remaining));
+      break;
     }
 
-    // Italic (*texto*)
-    const italicIdx = remaining.indexOf("*");
-    if (italicIdx !== -1) {
-      if (italicIdx > 0) runs.push(new TextRun({ text: remaining.slice(0, italicIdx), size: 24 }));
-      remaining = remaining.slice(italicIdx + 1);
-      const end = remaining.indexOf("*");
-      if (end !== -1) {
-        runs.push(new TextRun({ text: remaining.slice(0, end), italics: true, size: 24 }));
-        remaining = remaining.slice(end + 1);
-      } else {
-        runs.push(new TextRun({ text: "*", size: 24 }));
-      }
-      continue;
+    if (starIdx > 0) {
+      runs.push(makeRun(remaining.slice(0, starIdx)));
     }
+    remaining = remaining.slice(starIdx);
 
-    // Texto normal
-    runs.push(new TextRun({ text: remaining, size: 24 }));
-    break;
+    let stars = 0;
+    while (remaining[stars] === "*") stars++;
+    remaining = remaining.slice(stars);
+
+    const closing = stars >= 3 ? "***" : stars === 2 ? "**" : "*";
+    const end = remaining.indexOf(closing);
+    if (end !== -1) {
+      runs.push(
+        makeRun(remaining.slice(0, end), {
+          bold: closing.length >= 2,
+          italics: closing.length === 1 || closing.length >= 3,
+        }),
+      );
+      remaining = remaining.slice(end + closing.length);
+    } else {
+      runs.push(makeRun("*".repeat(stars)));
+    }
   }
 
   return runs;
@@ -199,7 +415,8 @@ export function exportPdf(content: string, filename: string): void {
   pdf.setFont("helvetica");
   pdf.setFontSize(12);
 
-  const lines = pdf.splitTextToSize(content, maxWidth);
+  const sanitized = cleanExportText(content).replace(/`([^`\n]+)`/g, "$1");
+  const lines = pdf.splitTextToSize(sanitized, maxWidth);
 
   for (const line of lines) {
     if (y + lineHeight > pageHeight - margin) {

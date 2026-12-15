@@ -149,51 +149,474 @@ fn export_file_sync(content: &str, format: &str, path: &str) -> Result<(), Strin
     }
 }
 
+/// Verifica se um caractere Unicode é emoji, pictograma ou modificador de emoji
+/// (não suportado em fontes de impressão como Liberation Sans e indesejado no texto escolar).
+fn is_emoji_or_pictograph(c: char) -> bool {
+    let cp = c as u32;
+    matches!(
+        cp,
+        0xFE0E..=0xFE0F // Variation selectors
+        | 0x200D        // Zero-width joiner
+        | 0x20E3        // Combining enclosing keycap
+        | 0x2300..=0x23FF // Misc technical (relógios, ampulhetas, etc.)
+        | 0x2600..=0x27BF // Misc symbols & Dingbats
+        | 0x2B00..=0x2BFF // Misc symbols and arrows decorativos
+        | 0x1F000..=0x1FAFF // Emojis, pictogramas, símbolos suplementares
+        | 0xE0020..=0xE007F // Tag characters
+    )
+}
+
+/// Remove emojis/pictogramas e normaliza espaços extras deixados após a remoção.
+fn strip_emojis(text: &str) -> String {
+    let filtered: String = text
+        .chars()
+        .filter(|c| !is_emoji_or_pictograph(*c))
+        .collect();
+    let mut out = String::with_capacity(filtered.len());
+    let mut prev_space = false;
+    for ch in filtered.chars() {
+        if ch == ' ' {
+            if !prev_space {
+                out.push(' ');
+                prev_space = true;
+            }
+        } else {
+            out.push(ch);
+            prev_space = false;
+        }
+    }
+    out.trim().to_string()
+}
+
+/// Extrai o conteúdo dentro de `{...}` iniciando em `s` (que deve começar com `{`),
+/// retornando `(conteúdo_interno, resto_após_fechamento)`.
+fn extract_braced(s: &str) -> Option<(&str, &str)> {
+    let bytes = s.as_bytes();
+    if bytes.first() != Some(&b'{') {
+        return None;
+    }
+    let mut depth = 0usize;
+    for (idx, &b) in bytes.iter().enumerate() {
+        if b == b'{' {
+            depth += 1;
+        } else if b == b'}' {
+            depth -= 1;
+            if depth == 0 {
+                return Some((&s[1..idx], &s[idx + 1..]));
+            }
+        }
+    }
+    None
+}
+
+/// Converte expressões LaTeX comuns (`\text{}`, `\frac{}{}`, `\sqrt{}`, `\times`, `\div`, etc.)
+/// em texto simples legível para documentos escolares.
+fn convert_latex_expr(expr: &str) -> String {
+    let mut s = expr.trim().to_string();
+
+    // Remove delimitadores \left e \right e espaçadores
+    for token in [
+        "\\left", "\\right", "\\,", "\\;", "\\:", "\\!", "\\quad", "\\qquad",
+    ] {
+        s = s.replace(token, " ");
+    }
+
+    // Desembrulha comandos de texto: \text{...}, \mathrm{...}, \mathbf{...}, etc.
+    for cmd in [
+        "\\text",
+        "\\mathrm",
+        "\\mathbf",
+        "\\textbf",
+        "\\textit",
+        "\\operatorname",
+    ] {
+        while let Some(pos) = s.find(cmd) {
+            let after_cmd = &s[pos + cmd.len()..];
+            let trimmed_after = after_cmd.trim_start();
+            if let Some((inner, rest)) = extract_braced(trimmed_after) {
+                let inner_owned = inner.to_string();
+                let rest_owned = rest.to_string();
+                s = format!("{}{}{}", &s[..pos], inner_owned, rest_owned);
+            } else {
+                break;
+            }
+        }
+    }
+
+    // Converte \frac{A}{B} → A / B (com suporte recursivo)
+    while let Some(pos) = s.find("\\frac") {
+        let after = s[pos + 5..].trim_start();
+        if let Some((num, after_num)) = extract_braced(after) {
+            let after_num_trimmed = after_num.trim_start();
+            if let Some((den, rest)) = extract_braced(after_num_trimmed) {
+                let num_clean = convert_latex_expr(num);
+                let den_clean = convert_latex_expr(den);
+                let rest_owned = rest.to_string();
+                s = format!("{}{} / {}{}", &s[..pos], num_clean, den_clean, rest_owned);
+                continue;
+            }
+        }
+        break;
+    }
+
+    // Converte \sqrt{A} → √(A)
+    while let Some(pos) = s.find("\\sqrt") {
+        let after = s[pos + 5..].trim_start();
+        if let Some((inner, rest)) = extract_braced(after) {
+            let inner_clean = convert_latex_expr(inner);
+            let rest_owned = rest.to_string();
+            let formatted = if inner_clean.contains(' ') {
+                format!("√({})", inner_clean)
+            } else {
+                format!("√{}", inner_clean)
+            };
+            s = format!("{}{}{}", &s[..pos], formatted, rest_owned);
+            continue;
+        }
+        break;
+    }
+
+    // Símbolos matemáticos comuns
+    let replacements = [
+        ("\\times", "×"),
+        ("\\div", "÷"),
+        ("\\cdot", "·"),
+        ("\\pm", "±"),
+        ("\\leq", "≤"),
+        ("\\le", "≤"),
+        ("\\geq", "≥"),
+        ("\\ge", "≥"),
+        ("\\neq", "≠"),
+        ("\\ne", "≠"),
+        ("\\approx", "≈"),
+        ("\\infty", "∞"),
+        ("\\pi", "π"),
+        ("\\rightarrow", "->"),
+        ("\\to", "->"),
+        ("\\%", "%"),
+    ];
+    for (from, to) in replacements {
+        s = s.replace(from, to);
+    }
+
+    // Remove chaves residuais de agrupamento simples (ex: 10^{2} -> 10^2)
+    s = s.replace(['{', '}'], "");
+
+    // Colapsa espaços extras
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Converte blocos `$$...$$`, inline `$...$` (preservando moeda `R$ ...`) e comandos
+/// LaTeX soltos em texto legível.
+fn convert_latex_to_readable(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut remaining = text;
+
+    // 1. Blocos $$...$$
+    while let Some(start) = remaining.find("$$") {
+        out.push_str(&remaining[..start]);
+        let after = &remaining[start + 2..];
+        if let Some(end) = after.find("$$") {
+            out.push_str(&convert_latex_expr(&after[..end]));
+            remaining = &after[end + 2..];
+        } else {
+            out.push_str("$$");
+            remaining = after;
+        }
+    }
+    out.push_str(remaining);
+
+    // 2. Inline $...$ (não confunde com valores monetários como R$ 200)
+    let pass1 = out;
+    let mut final_out = String::with_capacity(pass1.len());
+    let mut rem = pass1.as_str();
+    while let Some(start) = rem.find('$') {
+        let before = &rem[..start];
+        let is_currency_prefix = before.ends_with('R') || before.ends_with("US");
+        if is_currency_prefix {
+            final_out.push_str(&rem[..start + 1]);
+            rem = &rem[start + 1..];
+            continue;
+        }
+        let after = &rem[start + 1..];
+        if let Some(end) = after.find('$') {
+            let candidate = &after[..end];
+            let looks_like_math = !candidate.is_empty()
+                && !candidate.starts_with(' ')
+                && !candidate.ends_with(' ')
+                && (candidate.contains('\\')
+                    || candidate.contains('=')
+                    || candidate.contains('^')
+                    || candidate.contains('_'));
+            if looks_like_math {
+                final_out.push_str(before);
+                final_out.push_str(&convert_latex_expr(candidate));
+                rem = &after[end + 1..];
+                continue;
+            }
+        }
+        final_out.push_str(&rem[..start + 1]);
+        rem = after;
+    }
+    final_out.push_str(rem);
+
+    // 3. Comandos LaTeX que escaparam fora de $...$
+    if final_out.contains("\\frac") || final_out.contains("\\text{") {
+        return convert_latex_expr(&final_out);
+    }
+
+    final_out
+}
+
+/// Sanitiza texto para exportação limpa: converte LaTeX legível e remove emojis/espaços fantasmas.
+fn clean_export_line(text: &str) -> String {
+    let readable = convert_latex_to_readable(text);
+    strip_emojis(&readable)
+}
+
+/// Remove marcadores inline de Markdown (`***`, `**`, `*`, `` ` ``) para texto limpo em títulos.
+fn strip_inline_md(text: &str) -> String {
+    let cleaned = clean_export_line(text);
+    cleaned
+        .replace("***", "")
+        .replace("**", "")
+        .replace('`', "")
+        .trim()
+        .to_string()
+}
+
+/// Detecta linhas do cabeçalho escolar preenchível (`Nome:`, `Professor(a):`, `Turma:`, `Data:`, `Nota:`).
+fn is_exam_header_line(trimmed: &str) -> bool {
+    let plain = strip_inline_md(trimmed);
+    let lower = plain.to_ascii_lowercase();
+    plain.contains("___")
+        && (lower.starts_with("nome:")
+            || lower.starts_with("professor")
+            || lower.starts_with("turma:")
+            || lower.starts_with("data:")
+            || lower.starts_with("nota:")
+            || lower.starts_with("valor:"))
+}
+
+/// Detecta se a primeira linha após o cabeçalho é um título implícito (sem `#`).
+fn looks_like_implicit_title(trimmed: &str) -> bool {
+    let plain = strip_inline_md(trimmed);
+    if plain.is_empty() || plain.chars().count() > 95 {
+        return false;
+    }
+    if trimmed.starts_with('#')
+        || trimmed.starts_with('>')
+        || trimmed.starts_with("- ")
+        || trimmed.starts_with("* ")
+        || trimmed.starts_with("+ ")
+        || split_question_prefix(trimmed).is_some()
+        || split_alternative_prefix(trimmed).is_some()
+    {
+        return false;
+    }
+    !matches!(plain.chars().last(), Some('.' | '?' | '!'))
+}
+
+/// Extrai prefixos de questão (`Questão 1.`, `**Questão 2:**`, `Exercício 3.`, `Pergunta 1.`)
+/// retornando `(rótulo_limpo, enunciado_restante)` para destacar o rótulo em negrito.
+fn split_question_prefix(trimmed: &str) -> Option<(String, String)> {
+    let clean = clean_export_line(trimmed);
+    let unbolded = clean.strip_prefix("**").unwrap_or(&clean);
+
+    let lower = unbolded.to_lowercase();
+    let keyword_len = [
+        "questão ",
+        "questao ",
+        "exercício ",
+        "exercicio ",
+        "pergunta ",
+        "atividade ",
+    ]
+    .iter()
+    .find(|kw| lower.starts_with(**kw))
+    .map(|kw| kw.len())?;
+
+    let after_kw = &unbolded[keyword_len..];
+    let digits_len = after_kw.bytes().take_while(|b| b.is_ascii_digit()).count();
+    if digits_len == 0 {
+        return None;
+    }
+
+    let mut end_idx = keyword_len + digits_len;
+    let rest_after_num = &unbolded[end_idx..];
+
+    if let Some(ch) = rest_after_num.chars().next() {
+        if matches!(ch, '.' | ':' | ')' | '-' | '—' | '–') {
+            end_idx += ch.len_utf8();
+        }
+    }
+
+    let mut label = unbolded[..end_idx].trim().to_string();
+    let mut remainder = &unbolded[end_idx..];
+
+    if clean.starts_with("**") {
+        if let Some(after_close) = remainder.strip_prefix("**") {
+            remainder = after_close;
+        } else if let Some(after_punct) = remainder.trim_start().strip_prefix("**") {
+            remainder = after_punct;
+        }
+    }
+
+    if !label.ends_with('.') && !label.ends_with(':') && !label.ends_with(')') {
+        label.push('.');
+    }
+
+    Some((label, remainder.trim_start().to_string()))
+}
+
+/// Extrai alternativas de múltipla escolha (`A) ...`, `**B)** ...`, `a) ...` até `e)`)
+/// retornando `(letra_com_parentese, texto_da_alternativa)`.
+fn split_alternative_prefix(trimmed: &str) -> Option<(String, String)> {
+    let clean = clean_export_line(trimmed);
+    let inner = clean.strip_prefix("**").unwrap_or(&clean);
+    let mut chars = inner.chars();
+    let letter = chars.next()?;
+    let is_valid_letter = matches!(letter, 'A'..='E' | 'a'..='e');
+    if !is_valid_letter || chars.next() != Some(')') {
+        return None;
+    }
+    let after_paren = chars.as_str();
+    let after_bold = if clean.starts_with("**") {
+        after_paren.strip_prefix("**").unwrap_or(after_paren)
+    } else {
+        after_paren
+    };
+    if !after_bold.starts_with(' ') {
+        return None;
+    }
+    Some((
+        format!("{})", letter.to_ascii_uppercase()),
+        after_bold.trim_start().to_string(),
+    ))
+}
+
+/// Elemento `genpdf` customizado que desenha uma linha horizontal limpa de ponta a ponta.
+struct HorizontalRule {
+    color: genpdf::style::Color,
+    height_mm: f64,
+}
+
+impl HorizontalRule {
+    fn new(color: genpdf::style::Color, height_mm: f64) -> Self {
+        Self { color, height_mm }
+    }
+}
+
+impl genpdf::Element for HorizontalRule {
+    fn render(
+        &mut self,
+        _context: &genpdf::Context,
+        area: genpdf::render::Area<'_>,
+        _style: genpdf::style::Style,
+    ) -> Result<genpdf::RenderResult, genpdf::error::Error> {
+        let size = area.size();
+        let h = genpdf::Mm::from(self.height_mm);
+        if size.height < h {
+            return Ok(genpdf::RenderResult {
+                size: genpdf::Size::new(0, 0),
+                has_more: true,
+            });
+        }
+        let y = genpdf::Mm::from(self.height_mm / 2.0);
+        area.draw_line(
+            vec![
+                genpdf::Position::new(0, y),
+                genpdf::Position::new(size.width, y),
+            ],
+            genpdf::style::Style::new().with_color(self.color),
+        );
+        Ok(genpdf::RenderResult {
+            size: genpdf::Size::new(size.width, h),
+            has_more: false,
+        })
+    }
+}
+
 /// Aplica formatação inline Markdown em uma string para HTML.
-/// `**bold**` → `<strong>`, `*italic*` → `<em>`
+/// `**bold**` → `<strong>`, `*italic*` → `<em>`, `` `code` `` → texto limpo sem crases.
 fn md_inline_to_html(text: &str) -> String {
-    // Bold primeiro (** antes de *)
-    let out = text.to_string();
+    let out = clean_export_line(text);
     let mut result = String::new();
     let mut remaining = out.as_str();
 
     while !remaining.is_empty() {
-        if let Some(pos) = remaining.find("***") {
-            result.push_str(&html_escape(&remaining[..pos]));
-            remaining = &remaining[pos + 3..];
-            if let Some(end) = remaining.find("***") {
-                result.push_str("<strong><em>");
-                result.push_str(&html_escape(&remaining[..end]));
-                result.push_str("</em></strong>");
-                remaining = &remaining[end + 3..];
-            } else {
-                result.push_str("***");
+        let next_tick = remaining.find('`');
+        let next_star = remaining.find('*');
+
+        match (next_tick, next_star) {
+            (Some(tpos), Some(spos)) if tpos < spos => {
+                result.push_str(&html_escape(&remaining[..tpos]));
+                remaining = &remaining[tpos + 1..];
+                if let Some(end) = remaining.find('`') {
+                    result.push_str(&html_escape(&remaining[..end]));
+                    remaining = &remaining[end + 1..];
+                } else {
+                    result.push('`');
+                }
             }
-        } else if let Some(pos) = remaining.find("**") {
-            result.push_str(&html_escape(&remaining[..pos]));
-            remaining = &remaining[pos + 2..];
-            if let Some(end) = remaining.find("**") {
-                result.push_str("<strong>");
-                result.push_str(&md_inline_to_html(&remaining[..end]));
-                result.push_str("</strong>");
-                remaining = &remaining[end + 2..];
-            } else {
-                result.push_str("**");
+            (Some(tpos), None) => {
+                result.push_str(&html_escape(&remaining[..tpos]));
+                remaining = &remaining[tpos + 1..];
+                if let Some(end) = remaining.find('`') {
+                    result.push_str(&html_escape(&remaining[..end]));
+                    remaining = &remaining[end + 1..];
+                } else {
+                    result.push('`');
+                }
             }
-        } else if let Some(pos) = remaining.find('*') {
-            result.push_str(&html_escape(&remaining[..pos]));
-            remaining = &remaining[pos + 1..];
-            if let Some(end) = remaining.find('*') {
-                result.push_str("<em>");
-                result.push_str(&md_inline_to_html(&remaining[..end]));
-                result.push_str("</em>");
-                remaining = &remaining[end + 1..];
-            } else {
-                result.push('*');
+            (_, Some(_)) => {
+                if let Some(pos) = remaining.find("***") {
+                    if Some(pos) == next_star {
+                        result.push_str(&html_escape(&remaining[..pos]));
+                        remaining = &remaining[pos + 3..];
+                        if let Some(end) = remaining.find("***") {
+                            result.push_str("<strong><em>");
+                            result.push_str(&html_escape(&remaining[..end]));
+                            result.push_str("</em></strong>");
+                            remaining = &remaining[end + 3..];
+                        } else {
+                            result.push_str("***");
+                        }
+                        continue;
+                    }
+                }
+                if let Some(pos) = remaining.find("**") {
+                    if Some(pos) == next_star {
+                        result.push_str(&html_escape(&remaining[..pos]));
+                        remaining = &remaining[pos + 2..];
+                        if let Some(end) = remaining.find("**") {
+                            result.push_str("<strong>");
+                            result.push_str(&md_inline_to_html(&remaining[..end]));
+                            result.push_str("</strong>");
+                            remaining = &remaining[end + 2..];
+                        } else {
+                            result.push_str("**");
+                        }
+                        continue;
+                    }
+                }
+                if let Some(pos) = next_star {
+                    result.push_str(&html_escape(&remaining[..pos]));
+                    remaining = &remaining[pos + 1..];
+                    if let Some(end) = remaining.find('*') {
+                        result.push_str("<em>");
+                        result.push_str(&md_inline_to_html(&remaining[..end]));
+                        result.push_str("</em>");
+                        remaining = &remaining[end + 1..];
+                    } else {
+                        result.push('*');
+                    }
+                }
             }
-        } else {
-            result.push_str(&html_escape(remaining));
-            break;
+            (None, None) => {
+                result.push_str(&html_escape(remaining));
+                break;
+            }
         }
     }
     result
@@ -321,62 +744,190 @@ fn generate_docx(content: &str, path: &str) -> Result<(), String> {
     use docx_rs::*;
 
     let mut doc = Docx::new();
+    let mut seen_header = false;
+    let mut header_closed = false;
+    let mut seen_body_content = false;
+    let mut seen_questions = false;
+    let mut prev_was_alternative = false;
+
+    let close_header_if_needed = |doc: Docx, seen_header: bool, header_closed: &mut bool| -> Docx {
+        if seen_header && !*header_closed {
+            *header_closed = true;
+            return doc.add_paragraph(
+                Paragraph::new()
+                    .line_spacing(LineSpacing::new().before(60).after(180))
+                    .add_run(
+                        Run::new()
+                            .add_text(
+                                "────────────────────────────────────────────────────────────────",
+                            )
+                            .color("BBBBBB")
+                            .size(16),
+                    ),
+            );
+        }
+        doc
+    };
 
     for line in content.lines() {
         let trimmed = line.trim();
+        let leading_spaces = line.len() - line.trim_start().len();
 
         if trimmed.is_empty() {
-            doc = doc.add_paragraph(Paragraph::new());
-        } else if trimmed == "--- PAGE BREAK ---" {
+            continue;
+        }
+
+        if is_exam_header_line(trimmed) && !header_closed {
+            seen_header = true;
+            let para = build_docx_paragraph(trimmed)
+                .line_spacing(LineSpacing::new().before(40).after(60).line(276));
+            doc = doc.add_paragraph(para);
+            continue;
+        }
+
+        doc = close_header_if_needed(doc, seen_header, &mut header_closed);
+
+        if trimmed == "--- PAGE BREAK ---" {
+            seen_header = false;
+            header_closed = false;
+            seen_body_content = false;
+            seen_questions = false;
+            prev_was_alternative = false;
             doc = doc.add_paragraph(Paragraph::new().page_break_before(true));
         } else if trimmed == "---" || trimmed == "___" || trimmed == "***" {
-            // Separador → parágrafo vazio com borda inferior
-            doc = doc.add_paragraph(Paragraph::new());
+            prev_was_alternative = false;
+            doc = doc.add_paragraph(
+                Paragraph::new()
+                    .line_spacing(LineSpacing::new().before(100).after(100))
+                    .add_run(
+                        Run::new()
+                            .add_text(
+                                "────────────────────────────────────────────────────────────────",
+                            )
+                            .color("CCCCCC")
+                            .size(16),
+                    ),
+            );
         } else if let Some(h) = trimmed
             .strip_prefix("###### ")
             .or_else(|| trimmed.strip_prefix("##### "))
             .or_else(|| trimmed.strip_prefix("#### "))
         {
-            doc =
-                doc.add_paragraph(Paragraph::new().add_run(Run::new().add_text(h).bold().size(22)));
+            seen_body_content = true;
+            prev_was_alternative = false;
+            let clean = strip_inline_md(h);
+            doc = doc.add_paragraph(
+                Paragraph::new()
+                    .line_spacing(LineSpacing::new().before(160).after(80))
+                    .add_run(Run::new().add_text(clean).bold().size(22)),
+            );
         } else if let Some(h) = trimmed.strip_prefix("### ") {
-            doc =
-                doc.add_paragraph(Paragraph::new().add_run(Run::new().add_text(h).bold().size(24)));
+            seen_body_content = true;
+            prev_was_alternative = false;
+            let clean = strip_inline_md(h);
+            doc = doc.add_paragraph(
+                Paragraph::new()
+                    .line_spacing(LineSpacing::new().before(200).after(80))
+                    .add_run(Run::new().add_text(clean).bold().size(24)),
+            );
         } else if let Some(h) = trimmed.strip_prefix("## ") {
-            doc =
-                doc.add_paragraph(Paragraph::new().add_run(Run::new().add_text(h).bold().size(28)));
+            seen_body_content = true;
+            prev_was_alternative = false;
+            let clean = strip_inline_md(h);
+            doc = doc.add_paragraph(
+                Paragraph::new()
+                    .line_spacing(LineSpacing::new().before(240).after(100))
+                    .add_run(Run::new().add_text(clean).bold().size(26)),
+            );
         } else if let Some(h) = trimmed.strip_prefix("# ") {
+            seen_body_content = true;
+            prev_was_alternative = false;
+            let clean = strip_inline_md(h);
             doc = doc.add_paragraph(
                 Paragraph::new()
                     .align(AlignmentType::Center)
-                    .add_run(Run::new().add_text(h).bold().size(32)),
+                    .line_spacing(LineSpacing::new().before(120).after(200))
+                    .add_run(Run::new().add_text(clean).bold().size(30)),
             );
-        } else if let Some(q) = trimmed.strip_prefix("> ") {
+        } else if !seen_body_content && seen_header && looks_like_implicit_title(trimmed) {
+            seen_body_content = true;
+            prev_was_alternative = false;
+            let clean = strip_inline_md(trimmed);
             doc = doc.add_paragraph(
                 Paragraph::new()
-                    .indent(Some(720), None, None, None)
-                    .add_run(Run::new().add_text(q).italic().color("555555")),
+                    .align(AlignmentType::Center)
+                    .line_spacing(LineSpacing::new().before(80).after(200))
+                    .add_run(Run::new().add_text(clean).bold().size(30)),
             );
+        } else if let Some((q_label, q_rest)) = split_question_prefix(trimmed) {
+            seen_body_content = true;
+            seen_questions = true;
+            prev_was_alternative = false;
+            let merged = if q_rest.is_empty() {
+                format!("**{q_label}**")
+            } else {
+                format!("**{q_label}** {q_rest}")
+            };
+            let para = build_docx_paragraph(&merged)
+                .line_spacing(LineSpacing::new().before(240).after(100).line(276));
+            doc = doc.add_paragraph(para);
+        } else if let Some((alt_letter, alt_rest)) = split_alternative_prefix(trimmed) {
+            seen_body_content = true;
+            let before_sp = if prev_was_alternative { 40 } else { 80 };
+            prev_was_alternative = true;
+            let merged = format!("**{alt_letter}** {alt_rest}");
+            let para = build_docx_paragraph(&merged)
+                .indent(Some(420), None, None, None)
+                .line_spacing(LineSpacing::new().before(before_sp).after(50).line(276));
+            doc = doc.add_paragraph(para);
+        } else if let Some(q) = trimmed.strip_prefix("> ") {
+            seen_body_content = true;
+            prev_was_alternative = false;
+            let para = build_docx_paragraph_styled(q, true, Some("555555"), None)
+                .indent(Some(720), None, None, None)
+                .line_spacing(LineSpacing::new().before(100).after(120).line(276));
+            doc = doc.add_paragraph(para);
         } else if let Some(rest) = trimmed
             .strip_prefix("- ")
             .or_else(|| trimmed.strip_prefix("+ "))
+            .or_else(|| {
+                if trimmed.starts_with("* ") && !trimmed.starts_with("**") {
+                    trimmed.strip_prefix("* ")
+                } else {
+                    None
+                }
+            })
         {
-            doc = doc.add_paragraph(
-                Paragraph::new()
-                    .indent(Some(360), None, None, None)
-                    .add_run(Run::new().add_text(format!("• {}", rest))),
-            );
-        } else if trimmed.starts_with("* ") && !trimmed.starts_with("**") {
-            let rest = &trimmed[2..];
-            doc = doc.add_paragraph(
-                Paragraph::new()
-                    .indent(Some(360), None, None, None)
-                    .add_run(Run::new().add_text(format!("• {}", rest))),
-            );
-        } else {
-            // Parse inline markdown para DOCX
-            let para = build_docx_paragraph(trimmed);
+            seen_body_content = true;
+            prev_was_alternative = false;
+            let indent_twips = if leading_spaces >= 2 { 720 } else { 360 };
+            let para = build_docx_paragraph_styled(rest, false, None, Some("• "))
+                .indent(Some(indent_twips), None, None, None)
+                .line_spacing(LineSpacing::new().before(40).after(60).line(276));
             doc = doc.add_paragraph(para);
+        } else {
+            let is_closing = seen_questions && prev_was_alternative;
+            seen_body_content = true;
+            prev_was_alternative = false;
+            if is_closing {
+                doc = doc.add_paragraph(
+                    Paragraph::new()
+                        .line_spacing(LineSpacing::new().before(200).after(80))
+                        .add_run(
+                            Run::new()
+                                .add_text("────────────────────────────────────────────────────────────────")
+                                .color("D0D0D0")
+                                .size(14),
+                        ),
+                );
+                let para = build_docx_paragraph_styled(trimmed, true, Some("555555"), None)
+                    .line_spacing(LineSpacing::new().before(60).after(100).line(276));
+                doc = doc.add_paragraph(para);
+            } else {
+                let para = build_docx_paragraph(trimmed)
+                    .line_spacing(LineSpacing::new().before(60).after(140).line(276));
+                doc = doc.add_paragraph(para);
+            }
         }
     }
 
@@ -391,43 +942,102 @@ fn generate_docx(content: &str, path: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Constrói um Paragraph DOCX com formatação inline (**bold**, *italic*).
-fn build_docx_paragraph(line: &str) -> docx_rs::Paragraph {
+/// Constrói um Paragraph DOCX com formatação inline (`**bold**`, `*italic*`, `` `code` ``)
+/// e estilo base opcional (para citações e listas).
+fn build_docx_paragraph_styled(
+    line: &str,
+    italic_base: bool,
+    color: Option<&str>,
+    prefix: Option<&str>,
+) -> docx_rs::Paragraph {
     use docx_rs::*;
 
-    let mut para = Paragraph::new();
-    let mut remaining = line;
+    let cleaned = clean_export_line(line);
+    let make_run = |text: &str, bold: bool, italic: bool| -> Run {
+        let mut r = Run::new().add_text(text);
+        if bold {
+            r = r.bold();
+        }
+        if italic || italic_base {
+            r = r.italic();
+        }
+        if let Some(c) = color {
+            r = r.color(c);
+        }
+        r
+    };
 
+    let mut para = Paragraph::new();
+    if let Some(p) = prefix {
+        para = para.add_run(make_run(p, false, false));
+    }
+
+    let mut remaining = cleaned.as_str();
     while !remaining.is_empty() {
-        if let Some(pos) = remaining.find("**") {
-            if pos > 0 {
-                para = para.add_run(Run::new().add_text(&remaining[..pos]));
+        let next_tick = remaining.find('`');
+        let next_star = remaining.find('*');
+
+        match (next_tick, next_star) {
+            (Some(tpos), Some(spos)) if tpos < spos => {
+                if tpos > 0 {
+                    para = para.add_run(make_run(&remaining[..tpos], false, false));
+                }
+                remaining = &remaining[tpos + 1..];
+                if let Some(end) = remaining.find('`') {
+                    para = para.add_run(make_run(&remaining[..end], false, false));
+                    remaining = &remaining[end + 1..];
+                } else {
+                    para = para.add_run(make_run("`", false, false));
+                }
             }
-            remaining = &remaining[pos + 2..];
-            if let Some(end) = remaining.find("**") {
-                para = para.add_run(Run::new().add_text(&remaining[..end]).bold());
-                remaining = &remaining[end + 2..];
-            } else {
-                para = para.add_run(Run::new().add_text("**"));
+            (Some(tpos), None) => {
+                if tpos > 0 {
+                    para = para.add_run(make_run(&remaining[..tpos], false, false));
+                }
+                remaining = &remaining[tpos + 1..];
+                if let Some(end) = remaining.find('`') {
+                    para = para.add_run(make_run(&remaining[..end], false, false));
+                    remaining = &remaining[end + 1..];
+                } else {
+                    para = para.add_run(make_run("`", false, false));
+                }
             }
-        } else if let Some(pos) = remaining.find('*') {
-            if pos > 0 {
-                para = para.add_run(Run::new().add_text(&remaining[..pos]));
+            (_, Some(spos)) => {
+                if spos > 0 {
+                    para = para.add_run(make_run(&remaining[..spos], false, false));
+                }
+                remaining = &remaining[spos..];
+                let stars = remaining.bytes().take_while(|b| *b == b'*').count();
+                remaining = &remaining[stars..];
+                let closing = match stars {
+                    n if n >= 3 => "***",
+                    2 => "**",
+                    _ => "*",
+                };
+                if let Some(end) = remaining.find(closing) {
+                    let inner = &remaining[..end];
+                    let is_bold = closing.len() >= 2;
+                    let is_italic = closing.len() == 1 || closing.len() >= 3;
+                    para = para.add_run(make_run(inner, is_bold, is_italic));
+                    remaining = &remaining[end + closing.len()..];
+                } else {
+                    let lit: String = "*".repeat(stars);
+                    para = para.add_run(make_run(&lit, false, false));
+                }
             }
-            remaining = &remaining[pos + 1..];
-            if let Some(end) = remaining.find('*') {
-                para = para.add_run(Run::new().add_text(&remaining[..end]).italic());
-                remaining = &remaining[end + 1..];
-            } else {
-                para = para.add_run(Run::new().add_text("*"));
+            (None, None) => {
+                para = para.add_run(make_run(remaining, false, false));
+                break;
             }
-        } else {
-            para = para.add_run(Run::new().add_text(remaining));
-            break;
         }
     }
 
     para
+}
+
+/// Constrói um Paragraph DOCX com formatação inline (**bold**, *italic*, `code`).
+fn build_docx_paragraph(line: &str) -> docx_rs::Paragraph {
+    build_docx_paragraph_styled(line, false, None, None)
 }
 
 /// Gera PDF a partir do conteúdo usando a crate `genpdf`.
@@ -446,53 +1056,101 @@ fn build_docx_paragraph(line: &str) -> docx_rs::Paragraph {
 ///
 /// Opera inteiramente com `&str` slicing (byte offsets) para
 /// segurança com texto UTF-8 (caracteres acentuados do português).
-fn parse_md_line(line: &str) -> genpdf::elements::Paragraph {
-    use genpdf::{elements, style};
+/// Converte uma linha Markdown inline (`**negrito**`, `*itálico*`, `***ambos***`,
+/// `` `código` ``) em um `Paragraph` do genpdf preservando um `base_style` (ex.: citação)
+/// e prefixo/sufixo opcionais.
+fn parse_md_line_with_style(
+    line: &str,
+    base_style: genpdf::style::Style,
+    prefix: Option<&str>,
+    suffix: Option<&str>,
+) -> genpdf::elements::Paragraph {
+    use genpdf::elements;
 
+    let cleaned = clean_export_line(line);
     let mut p = elements::Paragraph::default();
-    let mut remaining = line;
+    if let Some(pre) = prefix {
+        p.push_styled(pre, base_style);
+    }
 
+    let mut remaining = cleaned.as_str();
     while !remaining.is_empty() {
-        if let Some(star_pos) = remaining.find('*') {
-            // Push text before the *
-            if star_pos > 0 {
-                p.push(&remaining[..star_pos]);
+        let next_tick = remaining.find('`');
+        let next_star = remaining.find('*');
+
+        match (next_tick, next_star) {
+            (Some(tpos), Some(spos)) if tpos < spos => {
+                if tpos > 0 {
+                    p.push_styled(&remaining[..tpos], base_style);
+                }
+                remaining = &remaining[tpos + 1..];
+                if let Some(end_pos) = remaining.find('`') {
+                    p.push_styled(&remaining[..end_pos], base_style);
+                    remaining = &remaining[end_pos + 1..];
+                } else {
+                    p.push_styled("`", base_style);
+                }
             }
-            remaining = &remaining[star_pos..];
+            (Some(tpos), None) => {
+                if tpos > 0 {
+                    p.push_styled(&remaining[..tpos], base_style);
+                }
+                remaining = &remaining[tpos + 1..];
+                if let Some(end_pos) = remaining.find('`') {
+                    p.push_styled(&remaining[..end_pos], base_style);
+                    remaining = &remaining[end_pos + 1..];
+                } else {
+                    p.push_styled("`", base_style);
+                }
+            }
+            (_, Some(star_pos)) => {
+                if star_pos > 0 {
+                    p.push_styled(&remaining[..star_pos], base_style);
+                }
+                remaining = &remaining[star_pos..];
 
-            // Count consecutive * (ASCII, so 1 byte each)
-            let stars = remaining.bytes().take_while(|b| *b == b'*').count();
-            remaining = &remaining[stars..];
+                let stars = remaining.bytes().take_while(|b| *b == b'*').count();
+                remaining = &remaining[stars..];
 
-            // Determine closing delimiter
-            let closing = match stars {
-                n if n >= 3 => "***",
-                2 => "**",
-                _ => "*",
-            };
-
-            if let Some(end_pos) = remaining.find(closing) {
-                let inner = &remaining[..end_pos];
-                let st = match closing.len() {
-                    3 => style::Style::new().bold().italic(),
-                    2 => style::Style::new().bold(),
-                    _ => style::Style::new().italic(),
+                let closing = match stars {
+                    n if n >= 3 => "***",
+                    2 => "**",
+                    _ => "*",
                 };
-                p.push_styled(inner, st);
-                remaining = &remaining[end_pos + closing.len()..];
-            } else {
-                // No closing delimiter - push stars as literal text
-                let stars_str: String = (0..stars).map(|_| '*').collect();
-                p.push(stars_str);
+
+                if let Some(end_pos) = remaining.find(closing) {
+                    let inner = &remaining[..end_pos];
+                    // Limpa crases internas dentro de bold/italic
+                    let inner_clean = inner.replace('`', "");
+                    let st = match closing.len() {
+                        3 => base_style.bold().italic(),
+                        2 => base_style.bold(),
+                        _ => base_style.italic(),
+                    };
+                    p.push_styled(inner_clean, st);
+                    remaining = &remaining[end_pos + closing.len()..];
+                } else {
+                    let stars_str: String = "*".repeat(stars);
+                    p.push_styled(stars_str, base_style);
+                }
             }
-        } else {
-            // No more *, push remainder
-            p.push(remaining);
-            break;
+            (None, None) => {
+                p.push_styled(remaining, base_style);
+                break;
+            }
         }
     }
 
+    if let Some(suf) = suffix {
+        p.push_styled(suf, base_style);
+    }
+
     p
+}
+
+#[cfg(test)]
+fn parse_md_line(line: &str) -> genpdf::elements::Paragraph {
+    parse_md_line_with_style(line, genpdf::style::Style::new(), None, None)
 }
 
 // ─── Fontes embutidas no binário (Liberation Sans, SIL OFL) ─────────────────
@@ -521,107 +1179,199 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
     doc.set_title("PBL - Conteúdo Adaptado");
     doc.set_minimal_conformance();
     doc.set_font_size(11);
+    doc.set_line_spacing(1.28);
 
-    // Margens (mm)
+    // Margens A4 equilibradas (mm): topo 18, dir 20, baixo 18, esq 20
     let mut decorator = genpdf::SimplePageDecorator::new();
-    decorator.set_margins(20);
+    decorator.set_margins(genpdf::Margins::trbl(18, 20, 18, 20));
     doc.set_page_decorator(decorator);
 
-    // Estilos reutilizáveis para headings
-    let style_h1 = style::Style::new().bold().with_font_size(18);
-    let style_h2 = style::Style::new().bold().with_font_size(14);
-    let style_h3 = style::Style::new().bold().with_font_size(12);
-    let style_h4 = style::Style::new().bold().with_font_size(11);
-    let style_quote = style::Style::new()
-        .italic()
-        .with_color(style::Color::Rgb(80, 80, 80));
+    // Paleta tipográfica limpa para impressão escolar
+    let ink = style::Color::Rgb(28, 28, 26);
+    let muted = style::Color::Rgb(85, 85, 80);
+    let rule_strong = style::Color::Rgb(155, 155, 150);
+    let rule_soft = style::Color::Rgb(205, 205, 200);
 
-    // Buffers para acumular itens de lista consecutivos
-    let mut unordered_items: Vec<genpdf::elements::Paragraph> = Vec::new();
+    let style_body = style::Style::new().with_color(ink);
+    let style_h1 = style::Style::new()
+        .bold()
+        .with_font_size(15)
+        .with_color(ink);
+    let style_h2 = style::Style::new()
+        .bold()
+        .with_font_size(13)
+        .with_color(ink);
+    let style_h3 = style::Style::new()
+        .bold()
+        .with_font_size(11)
+        .with_color(ink);
+    let style_h4 = style::Style::new()
+        .bold()
+        .with_font_size(11)
+        .with_color(muted);
+    let style_quote = style::Style::new().italic().with_color(muted);
+    let style_closing = style::Style::new().italic().with_color(muted);
 
-    /// Flush de lista não-ordenada acumulada
-    fn flush_unordered(doc: &mut genpdf::Document, items: &mut Vec<genpdf::elements::Paragraph>) {
-        if items.is_empty() {
-            return;
-        }
-        let mut list = elements::UnorderedList::with_bullet("• ");
-        for item in items.drain(..) {
-            list.push(item);
-        }
-        doc.push(list);
-    }
+    let mut seen_header = false;
+    let mut header_closed = false;
+    let mut seen_body_content = false;
+    let mut seen_questions = false;
+    let mut prev_was_alternative = false;
+
+    let close_header_if_needed =
+        |doc: &mut genpdf::Document, seen_header: bool, header_closed: &mut bool| {
+            if seen_header && !*header_closed {
+                *header_closed = true;
+                doc.push(elements::PaddedElement::new(
+                    HorizontalRule::new(rule_strong, 2.0),
+                    genpdf::Margins::trbl(2, 0, 4, 0),
+                ));
+            }
+        };
 
     for line in content.lines() {
         let trimmed = line.trim();
+        let leading_spaces = line.len() - line.trim_start().len();
 
-        // ── Linha em branco ──
+        // Ignora linhas em branco avulsas; o ritmo vertical vem das margens de cada bloco
         if trimmed.is_empty() {
-            flush_unordered(&mut doc, &mut unordered_items);
-            doc.push(elements::Break::new(0.5));
             continue;
         }
 
+        // ── Cabeçalho escolar (Nome / Professor / Turma · Data · Nota) ──
+        if is_exam_header_line(trimmed) && !header_closed {
+            seen_header = true;
+            let p = parse_md_line_with_style(trimmed, style_body, None, None);
+            doc.push(elements::PaddedElement::new(
+                p,
+                genpdf::Margins::trbl(0, 0, 1.5, 0),
+            ));
+            continue;
+        }
+
+        close_header_if_needed(&mut doc, seen_header, &mut header_closed);
+
         // ── Page Break ──
         if trimmed == "--- PAGE BREAK ---" {
-            flush_unordered(&mut doc, &mut unordered_items);
+            seen_header = false;
+            header_closed = false;
+            seen_body_content = false;
+            seen_questions = false;
+            prev_was_alternative = false;
             doc.push(elements::PageBreak::new());
             continue;
         }
 
-        // ── Separadores (---, ___, ***) ──
+        // ── Separadores (---, ___, ***) → linha horizontal real ──
         if (trimmed == "---" || trimmed == "___" || trimmed == "***") && trimmed.len() >= 3 {
-            flush_unordered(&mut doc, &mut unordered_items);
-            doc.push(elements::Break::new(1.0));
+            prev_was_alternative = false;
+            doc.push(elements::PaddedElement::new(
+                HorizontalRule::new(rule_soft, 2.0),
+                genpdf::Margins::trbl(3, 0, 3, 0),
+            ));
             continue;
         }
 
         // ── Headings (#, ##, ###, ####, #####, ######) ──
         if trimmed.starts_with('#') {
-            flush_unordered(&mut doc, &mut unordered_items);
-
-            if let Some(heading) = trimmed.strip_prefix("###### ") {
+            seen_body_content = true;
+            prev_was_alternative = false;
+            if let Some(heading) = trimmed
+                .strip_prefix("###### ")
+                .or_else(|| trimmed.strip_prefix("##### "))
+                .or_else(|| trimmed.strip_prefix("#### "))
+            {
                 let mut p = elements::Paragraph::default();
-                p.push_styled(heading, style_h4);
-                doc.push(p);
-            } else if let Some(heading) = trimmed.strip_prefix("##### ") {
-                let mut p = elements::Paragraph::default();
-                p.push_styled(heading, style_h4);
-                doc.push(p);
-            } else if let Some(heading) = trimmed.strip_prefix("#### ") {
-                doc.push(elements::Break::new(0.2));
-                let mut p = elements::Paragraph::default();
-                p.push_styled(heading, style_h4);
-                doc.push(p);
+                p.push_styled(strip_inline_md(heading), style_h4);
+                doc.push(elements::PaddedElement::new(
+                    p,
+                    genpdf::Margins::trbl(3, 0, 1.5, 0),
+                ));
             } else if let Some(heading) = trimmed.strip_prefix("### ") {
-                doc.push(elements::Break::new(0.2));
                 let mut p = elements::Paragraph::default();
-                p.push_styled(heading, style_h3);
-                doc.push(p);
+                p.push_styled(strip_inline_md(heading), style_h3);
+                doc.push(elements::PaddedElement::new(
+                    p,
+                    genpdf::Margins::trbl(3.5, 0, 1.5, 0),
+                ));
             } else if let Some(heading) = trimmed.strip_prefix("## ") {
-                doc.push(elements::Break::new(0.3));
                 let mut p = elements::Paragraph::default();
-                p.push_styled(heading, style_h2);
-                doc.push(p);
-                doc.push(elements::Break::new(0.2));
+                p.push_styled(strip_inline_md(heading), style_h2);
+                doc.push(elements::PaddedElement::new(
+                    p,
+                    genpdf::Margins::trbl(4.5, 0, 2, 0),
+                ));
             } else if let Some(heading) = trimmed.strip_prefix("# ") {
-                doc.push(elements::Break::new(0.5));
                 let mut p = elements::Paragraph::default();
-                p.push_styled(heading, style_h1);
+                p.push_styled(strip_inline_md(heading), style_h1);
                 p.set_alignment(Alignment::Center);
-                doc.push(p);
-                doc.push(elements::Break::new(0.5));
+                doc.push(elements::PaddedElement::new(
+                    p,
+                    genpdf::Margins::trbl(1.5, 0, 4, 0),
+                ));
             }
             continue;
         }
 
-        // ── Blockquote (> texto) ──
-        if let Some(quote_text) = trimmed.strip_prefix("> ") {
-            flush_unordered(&mut doc, &mut unordered_items);
+        // ── Título implícito (primeira linha curta após o cabeçalho, mesmo sem `#`) ──
+        if !seen_body_content && seen_header && looks_like_implicit_title(trimmed) {
+            seen_body_content = true;
+            prev_was_alternative = false;
             let mut p = elements::Paragraph::default();
-            p.push_styled(format!("  \u{201C}{}\u{201D}", quote_text), style_quote);
+            p.push_styled(strip_inline_md(trimmed), style_h1);
+            p.set_alignment(Alignment::Center);
             doc.push(elements::PaddedElement::new(
                 p,
-                genpdf::Margins::trbl(1, 0, 1, 10),
+                genpdf::Margins::trbl(1, 0, 4, 0),
+            ));
+            continue;
+        }
+
+        // ── Questão numerada por rótulo (`Questão 1.`, `Exercício 2.`, etc.) ──
+        if let Some((q_label, q_rest)) = split_question_prefix(trimmed) {
+            seen_body_content = true;
+            seen_questions = true;
+            prev_was_alternative = false;
+            let merged = if q_rest.is_empty() {
+                format!("**{q_label}**")
+            } else {
+                format!("**{q_label}** {q_rest}")
+            };
+            let p = parse_md_line_with_style(&merged, style_body, None, None);
+            doc.push(elements::PaddedElement::new(
+                p,
+                genpdf::Margins::trbl(4.5, 0, 1.5, 0),
+            ));
+            continue;
+        }
+
+        // ── Alternativas de múltipla escolha: A) B) C) D) E) ──
+        if let Some((alt_letter, alt_rest)) = split_alternative_prefix(trimmed) {
+            seen_body_content = true;
+            let top_gap = if prev_was_alternative { 0.6 } else { 1.2 };
+            prev_was_alternative = true;
+            let merged = format!("**{alt_letter}** {alt_rest}");
+            let p = parse_md_line_with_style(&merged, style_body, None, None);
+            doc.push(elements::PaddedElement::new(
+                p,
+                genpdf::Margins::trbl(top_gap, 0, 0.8, 7),
+            ));
+            continue;
+        }
+
+        // ── Blockquote (> texto) — com suporte completo a negrito/itálico/crases ──
+        if let Some(quote_text) = trimmed.strip_prefix("> ") {
+            seen_body_content = true;
+            prev_was_alternative = false;
+            let p = parse_md_line_with_style(
+                quote_text,
+                style_quote,
+                Some("\u{201C}"),
+                Some("\u{201D}"),
+            );
+            doc.push(elements::PaddedElement::new(
+                p,
+                genpdf::Margins::trbl(2, 4, 2, 8),
             ));
             continue;
         }
@@ -630,75 +1380,79 @@ fn generate_pdf(content: &str, path: &str) -> Result<(), String> {
         if let Some(rest) = trimmed
             .strip_prefix("- ")
             .or_else(|| trimmed.strip_prefix("+ "))
+            .or_else(|| {
+                if trimmed.starts_with("* ") && !trimmed.starts_with("**") {
+                    trimmed.strip_prefix("* ")
+                } else {
+                    None
+                }
+            })
         {
-            let item = parse_md_line(rest);
-            unordered_items.push(item);
+            seen_body_content = true;
+            prev_was_alternative = false;
+            let indent_mm = if leading_spaces >= 2 { 12 } else { 6 };
+            let p = parse_md_line_with_style(rest, style_body, Some("• "), None);
+            doc.push(elements::PaddedElement::new(
+                p,
+                genpdf::Margins::trbl(0.6, 0, 1.0, indent_mm),
+            ));
             continue;
-        }
-        // * como bullet (somente se não é bold como ** ou separador ***)
-        if trimmed.starts_with("* ") && !trimmed.starts_with("**") {
-            if let Some(rest) = trimmed.strip_prefix("* ") {
-                let item = parse_md_line(rest);
-                unordered_items.push(item);
-                continue;
-            }
         }
 
         // ── Lista ordenada (1. item, 2. item, etc.) ──
         if let Some(dot_pos) = trimmed.find(". ") {
             let prefix = &trimmed[..dot_pos];
             if !prefix.is_empty() && prefix.chars().all(|c| c.is_ascii_digit()) {
-                flush_unordered(&mut doc, &mut unordered_items);
-                // Tratamos itens numerados como parágrafos normais (com indentação ou espaçamento se desejar)
-                // Usando parse_md_line em todo o 'trimmed' preserva o número no texto final
-                let p = parse_md_line(trimmed);
+                seen_body_content = true;
+                seen_questions = true;
+                prev_was_alternative = false;
+                let rest = trimmed[dot_pos + 2..].trim_start();
+                let merged = format!("**{prefix}.** {rest}");
+                let p = parse_md_line_with_style(&merged, style_body, None, None);
                 doc.push(elements::PaddedElement::new(
                     p,
-                    genpdf::Margins::trbl(0, 0, 0, 5),
-                ));
-                continue;
-            }
-        }
-
-        // ── Alternativas de lista: a) b) c) ou A) B) C) ──
-        if trimmed.len() >= 3 {
-            let first_char = trimmed.chars().next().unwrap_or(' ');
-            if (first_char.is_ascii_lowercase() || first_char.is_ascii_uppercase())
-                && trimmed.as_bytes().get(1) == Some(&b')')
-                && trimmed.as_bytes().get(2) == Some(&b' ')
-            {
-                flush_unordered(&mut doc, &mut unordered_items);
-                // Itens de múltipla escolha → parágrafo indentado
-                let p = parse_md_line(trimmed);
-                doc.push(elements::PaddedElement::new(
-                    p,
-                    genpdf::Margins::trbl(0, 0, 0, 8),
+                    genpdf::Margins::trbl(3.5, 0, 1.5, 3),
                 ));
                 continue;
             }
         }
 
         // ── Linha com indentação (4+ espaços ou tab) → preservar indentação ──
-        let leading_spaces = line.len() - line.trim_start().len();
         if leading_spaces >= 4 {
-            flush_unordered(&mut doc, &mut unordered_items);
+            seen_body_content = true;
+            prev_was_alternative = false;
             let indent_mm = ((leading_spaces / 4) * 8).min(40) as i32;
-            let p = parse_md_line(trimmed);
+            let p = parse_md_line_with_style(trimmed, style_body, None, None);
             doc.push(elements::PaddedElement::new(
                 p,
-                genpdf::Margins::trbl(0, 0, 0, indent_mm),
+                genpdf::Margins::trbl(0.5, 0, 1.2, indent_mm),
             ));
             continue;
         }
 
-        // ── Texto normal com formatação inline ──
-        flush_unordered(&mut doc, &mut unordered_items);
-        let p = parse_md_line(trimmed);
-        doc.push(p);
-    }
+        // ── Parágrafo de encerramento após as questões ou parágrafo normal ──
+        let is_closing = seen_questions && prev_was_alternative;
+        seen_body_content = true;
+        prev_was_alternative = false;
 
-    // Flush de listas pendentes ao final
-    flush_unordered(&mut doc, &mut unordered_items);
+        if is_closing {
+            doc.push(elements::PaddedElement::new(
+                HorizontalRule::new(rule_soft, 2.0),
+                genpdf::Margins::trbl(5, 0, 2.5, 0),
+            ));
+            let p = parse_md_line_with_style(trimmed, style_closing, None, None);
+            doc.push(elements::PaddedElement::new(
+                p,
+                genpdf::Margins::trbl(0, 0, 2, 0),
+            ));
+        } else {
+            let p = parse_md_line_with_style(trimmed, style_body, None, None);
+            doc.push(elements::PaddedElement::new(
+                p,
+                genpdf::Margins::trbl(0.5, 0, 3, 0),
+            ));
+        }
+    }
 
     doc.render_to_file(path).map_err(|e| {
         log::error!("[PBL] Erro ao gerar PDF: {e}");
@@ -1195,5 +1949,124 @@ mod tests {
     #[test]
     fn parse_md_line_nao_panica_sem_formatacao() {
         let _p = parse_md_line("texto sem nenhum marcador");
+    }
+
+    // ── Sanitização de emojis, LaTeX, crases e citações ─────────────────────
+
+    #[test]
+    fn strip_emojis_remove_icones_e_preserva_acentos_e_moeda() {
+        assert_eq!(
+            strip_emojis("🎯 Treino 1: Controle de R$ 2.500 — São Paulo"),
+            "Treino 1: Controle de R$ 2.500 — São Paulo"
+        );
+        assert_eq!(
+            strip_emojis("📜 Pergaminho de Treino ⚡"),
+            "Pergaminho de Treino"
+        );
+    }
+
+    #[test]
+    fn convert_latex_converte_frac_e_text_preservando_reais() {
+        let input = r#"$$\text{Velocidade Média} = \frac{\text{Distância}}{\text{Tempo}}$$"#;
+        assert_eq!(
+            convert_latex_to_readable(input),
+            "Velocidade Média = Distância / Tempo"
+        );
+
+        let currency = "Recebe R$ 2.500 e gasta R$ 1.750 por mês.";
+        assert_eq!(convert_latex_to_readable(currency), currency);
+    }
+
+    #[test]
+    fn md_inline_to_html_remove_crases_emojis_e_latex() {
+        let out = md_inline_to_html(
+            "🎯 **Dica:** Faça `2.500 - 1.750` com `15%` e $$\\frac{240}{3} = 80$$",
+        );
+        assert!(!out.contains('`'), "got: {out}");
+        assert!(!out.contains("🎯"), "got: {out}");
+        assert!(!out.contains("$$"), "got: {out}");
+        assert!(out.contains("<strong>Dica:</strong>"), "got: {out}");
+        assert!(out.contains("2.500 - 1.750"), "got: {out}");
+        assert!(out.contains("240 / 3 = 80"), "got: {out}");
+    }
+
+    #[test]
+    fn pdf_com_citacao_bold_crases_latex_e_sublistas_gera_arquivo_valido() {
+        let dir = env::temp_dir().join("pbl_test_export_rich_clean.pdf");
+        let path = dir.to_str().unwrap().to_string();
+        let sample = "# 🎯 Missão Ninja\n\n\
+            > **Dica do Jiraiya-Sensei:** Faça `2.500 - 1.750` com calma!\n\n\
+            $$\\text{Velocidade Média} = \\frac{\\text{Distância}}{\\text{Tempo}}$$\n\n\
+            - Item principal com **negrito** e `15%`\n\
+              - Sub-item indentado com `240 ÷ 3 = 80`\n";
+        let result = export_file_sync(sample, "pdf", &path);
+        assert!(result.is_ok(), "erro PDF: {:?}", result);
+        assert!(fs::metadata(&path).unwrap().len() > 100);
+        let _ = fs::remove_file(&path);
+    }
+
+    #[test]
+    fn helpers_de_template_detectam_cabecalho_titulo_questoes_e_alternativas() {
+        assert!(is_exam_header_line(
+            "**Nome:** ______________________________"
+        ));
+        assert!(is_exam_header_line(
+            "**Turma:** ____________ **Data:** ____/____/________ **Nota:** _____"
+        ));
+        assert!(!is_exam_header_line("Questão 1. Quanto sobra?"));
+
+        assert!(looks_like_implicit_title(
+            "Aventura na Rota Inicial: Desafio da Pokédex"
+        ));
+        assert!(!looks_like_implicit_title(
+            "Olá, Treinadores! Vamos começar a prova!"
+        ));
+        assert!(!looks_like_implicit_title("Questão 1. Quanto sobra?"));
+
+        assert_eq!(
+            split_question_prefix("Questão 1. Na nossa jornada, quanto sobra?"),
+            Some((
+                "Questão 1.".to_string(),
+                "Na nossa jornada, quanto sobra?".to_string()
+            ))
+        );
+        assert_eq!(
+            split_question_prefix("**Questão 2:** Qual o preço final?"),
+            Some(("Questão 2:".to_string(), "Qual o preço final?".to_string()))
+        );
+
+        assert_eq!(
+            split_alternative_prefix("A) R$ 650"),
+            Some(("A)".to_string(), "R$ 650".to_string()))
+        );
+        assert_eq!(
+            split_alternative_prefix("**b)** R$ 700"),
+            Some(("B)".to_string(), "R$ 700".to_string()))
+        );
+    }
+
+    #[test]
+    fn pdf_e_docx_de_prova_completa_com_cabecalho_e_alternativas_geram_arquivos_validos() {
+        let exam = "**Nome:** ______________________________\n\
+            **Professor(a):** ______________________________\n\
+            **Turma:** ____________  **Data:** ____/____/________  **Nota:** _____\n\n\
+            Aventura na Rota Inicial: Desafio da Pokédex\n\n\
+            Olá, Treinadores! Vamos encarar este desafio com foco!\n\n\
+            Questão 1. Um Treinador recebe R$ 2.500 e gasta R$ 1.750. Quanto sobra?\n\
+            A) R$ 650\n\
+            B) R$ 700\n\
+            C) R$ 750\n\
+            D) R$ 850\n\n\
+            Continue firme nos estudos!";
+
+        let pdf_path = temp_path("pbl_test_exam_template.pdf");
+        assert!(export_file_sync(exam, "pdf", &pdf_path).is_ok());
+        assert!(fs::metadata(&pdf_path).unwrap().len() > 200);
+        let _ = fs::remove_file(&pdf_path);
+
+        let docx_path = temp_path("pbl_test_exam_template.docx");
+        assert!(export_file_sync(exam, "docx", &docx_path).is_ok());
+        assert!(fs::metadata(&docx_path).unwrap().len() > 200);
+        let _ = fs::remove_file(&docx_path);
     }
 }

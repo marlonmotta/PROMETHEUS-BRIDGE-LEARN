@@ -111,15 +111,15 @@ export const DIFFICULTIES: Record<string, string> = {
  */
 export const MODEL_PLACEHOLDERS: Record<string, string> = {
   openai: "gpt-5.4",
-  anthropic: "claude-sonnet-4.6",
+  anthropic: "claude-sonnet-4-6",
   openrouter: "anthropic/claude-sonnet-4.6",
   groq: "llama-3.3-70b-versatile",
   gemini: "gemini-2.5-flash",
 };
 
 /**
- * Modelos disponíveis agrupados por provedor.
- * Utilizado para preencher o <select> de seleção na tela de configurações.
+ * Modelos disponíveis agrupados por provedor (fallback local).
+ * Utilizado quando ainda não há API key configurada ou sem conexão à internet.
  *
  * ⚠️ ATUALIZADO EM: 06/04/2026
  * Fonte: Documentação oficial de cada provedor + pesquisa web.
@@ -133,9 +133,9 @@ export const AVAILABLE_MODELS: Record<string, { id: string; name: string }[]> = 
     { id: "custom_other", name: "Outro (Digitar manualmente)" },
   ],
   anthropic: [
-    { id: "claude-opus-4.6", name: "Claude Opus 4.6 (Flagship — Raciocínio Forte)" },
-    { id: "claude-sonnet-4.6", name: "Claude Sonnet 4.6 (Recomendado — Equilibrado)" },
-    { id: "claude-haiku-4.5", name: "Claude Haiku 4.5 (Rápido/Barato)" },
+    { id: "claude-opus-4-6", name: "Claude Opus 4.6 (Flagship — Raciocínio Forte)" },
+    { id: "claude-sonnet-4-6", name: "Claude Sonnet 4.6 (Recomendado — Equilibrado)" },
+    { id: "claude-haiku-4-5", name: "Claude Haiku 4.5 (Rápido/Barato)" },
     { id: "custom_other", name: "Outro (Digitar manualmente)" },
   ],
   openrouter: [
@@ -154,9 +154,10 @@ export const AVAILABLE_MODELS: Record<string, { id: string; name: string }[]> = 
     { id: "custom_other", name: "Outro (Digitar manualmente)" },
   ],
   gemini: [
-    { id: "gemini-3.1-pro", name: "Gemini 3.1 Pro (Flagship — Raciocínio)" },
-    { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro (Robusto/Estável)" },
     { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash (Recomendado — Rápido)" },
+    { id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite (Ultra-Leve)" },
+    { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro (Robusto/Estável)" },
+    { id: "gemini-3.1-pro", name: "Gemini 3.1 Pro (Flagship — Raciocínio)" },
     { id: "custom_other", name: "Outro (Digitar manualmente)" },
   ],
 };

@@ -17,6 +17,8 @@ const mockService = {
   addPersonaFromJson: vi.fn().mockResolvedValue({}),
   invokeAI: vi.fn().mockResolvedValue("Resposta da IA"),
   checkOllama: vi.fn().mockResolvedValue(false),
+  listModels: vi.fn().mockResolvedValue([]),
+  testConnection: vi.fn().mockResolvedValue({ ok: true, latencyMs: 120, model: "gpt-5.4" }),
   getApiKey: vi.fn().mockResolvedValue(""),
   saveApiKey: vi.fn().mockResolvedValue(undefined),
   deleteApiKey: vi.fn().mockResolvedValue(undefined),

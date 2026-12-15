@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { webExportFile } from "@pbl/shared/export";
+import { cleanExportText, convertLatexToReadable, stripEmojis, webExportFile } from "@pbl/shared/export";
 
 let capturedBlob: Blob | undefined;
 
@@ -184,5 +184,29 @@ describe("webExportFile - edge cases", () => {
     const text = await capturedBlob!.text();
     expect(text).toContain("日本語");
     expect(text).toContain("русский");
+  });
+
+  it("remove emojis e converte LaTeX preservando valores monetários (R$) no HTML", async () => {
+    const sample =
+      "## 🎯 Treino 1\n\n" +
+      "> **Dica:** Faça `2.500 - 1.750` de R$ 2.500.\n\n" +
+      "$$\\text{Velocidade Média} = \\frac{\\text{Distância}}{\\text{Tempo}}$$";
+    webExportFile(sample, "html");
+    const html = await capturedBlob!.text();
+    expect(html).toContain("<h2>Treino 1</h2>");
+    expect(html).not.toContain("🎯");
+    expect(html).not.toContain("`");
+    expect(html).not.toContain("$$");
+    expect(html).toContain("<strong>Dica:</strong>");
+    expect(html).toContain("R$ 2.500");
+    expect(html).toContain("Velocidade Média = Distância / Tempo");
+  });
+
+  it("helpers stripEmojis, convertLatexToReadable e cleanExportText funcionam corretamente", () => {
+    expect(stripEmojis("📜 Pergaminho ⚡")).toBe("Pergaminho");
+    expect(
+      convertLatexToReadable("$$\\text{Velocidade} = \\frac{\\text{Distância}}{\\text{Tempo}}$$"),
+    ).toBe("Velocidade = Distância / Tempo");
+    expect(cleanExportText("  🎯 Item com R$ 200 e `15%`")).toBe("  Item com R$ 200 e `15%`");
   });
 });

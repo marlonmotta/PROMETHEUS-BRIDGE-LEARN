@@ -934,6 +934,8 @@ pub fn run() {
             personas::cache_avatar,
             ai::invoke_ai,
             ai::check_ollama,
+            ai::list_models,
+            ai::test_ai_connection,
             ai::extract_image_text,
             export::export_file,
             import::import_file,

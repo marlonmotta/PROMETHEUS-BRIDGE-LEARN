@@ -33,6 +33,7 @@ import Select from "@pbl/shared/components/Select";
 import ExportMenu from "@pbl/shared/components/ExportMenu";
 import PersonaAvatar from "@pbl/shared/components/PersonaAvatar";
 import { toast } from "@pbl/shared/components/Toast";
+import { cleanExportText } from "@pbl/shared/export";
 import { useI18n } from "@pbl/shared/i18n";
 
 marked.setOptions({ breaks: true, gfm: true });
@@ -591,6 +592,7 @@ export default memo(function DashboardView({
     "preview",
   );
   const [resultExpanded, setResultExpanded] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
   const subjectId = useId();
   const difficultyId = useId();
@@ -608,6 +610,18 @@ export default memo(function DashboardView({
       if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    if (!generating) {
+      setElapsedSeconds(0);
+      return;
+    }
+    setElapsedSeconds(0);
+    const id = setInterval(() => {
+      setElapsedSeconds((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [generating]);
 
   const subjectOptions = useMemo(
     () => [
@@ -644,7 +658,8 @@ export default memo(function DashboardView({
   const renderedResultHtml = useMemo(() => {
     if (!result) return "";
     try {
-      const rawHtml = marked.parse(result) as string;
+      const cleaned = cleanExportText(result);
+      const rawHtml = marked.parse(cleaned) as string;
       return DOMPurify.sanitize(rawHtml);
     } catch {
       return "";
@@ -923,8 +938,13 @@ export default memo(function DashboardView({
                   >
                     {generating ? (
                       <>
-                        <span className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
-                        {t("dashboard.adapting")}
+                        <span className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin shrink-0" />
+                        <span>{t("dashboard.adapting")}</span>
+                        {elapsedSeconds > 0 && (
+                          <span className="font-mono text-[12px] opacity-80 tabular-nums">
+                            {elapsedSeconds}s
+                          </span>
+                        )}
                       </>
                     ) : (
                       <>

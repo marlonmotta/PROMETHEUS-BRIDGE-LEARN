@@ -308,6 +308,16 @@ describe("buildPromptPayload", () => {
     expect(result.rewriteInstruction).toContain("FORMATO DE SAÍDA OBRIGATÓRIO");
   });
 
+  it("inclui regras de escrita limpa e concisão proporcional (sem emojis, travessão moderado, sem LaTeX, sem crases e sem seções extras)", () => {
+    const result = buildPromptPayload(mockPersona, "Conteúdo", "math", "simple", defaultSettings);
+    expect(result.rewriteInstruction).toContain("NÃO use emojis");
+    expect(result.rewriteInstruction).toContain("travessão");
+    expect(result.rewriteInstruction).toContain("LaTeX");
+    expect(result.rewriteInstruction).toContain("crases");
+    expect(result.rewriteInstruction).toContain("EXTENSÃO PROPORCIONAL E CONCISÃO");
+    expect(result.rewriteInstruction).toContain("NÃO inclua gabarito");
+  });
+
   // ── Edge cases ──────────────────────────────────────────────────────────────
 
   it("lida com persona completamente vazia sem quebrar", () => {
