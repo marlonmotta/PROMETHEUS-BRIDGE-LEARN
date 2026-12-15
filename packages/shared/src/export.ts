@@ -27,16 +27,73 @@ function isEmojiCodePoint(cp: number): boolean {
   );
 }
 
-/** Remove emojis/pictogramas preservando acentos, CJK, cirílico e símbolos matemáticos básicos. */
-export function stripEmojis(text: string): string {
-  let filtered = "";
-  for (const ch of text) {
-    const cp = ch.codePointAt(0);
-    if (cp !== undefined && !isEmojiCodePoint(cp)) {
-      filtered += ch;
+/** Ênfase Markdown usa de 1 a 3 marcadores; sequências maiores são lacunas ("____") ou linhas. */
+const MAX_EMPHASIS_LENGTH = 3;
+
+const isBoundary = (ch: string | undefined) =>
+  ch === undefined || /[\s.,;:!?()[\]"'“”]/.test(ch);
+
+/** Sequência de `*` ou `_` que começa em `start`, andando em `step`; vazia se não for ênfase. */
+function markerRun(chars: string[], start: number, step: 1 | -1): string {
+  const marker = chars[start];
+  if (marker !== "*" && marker !== "_") return "";
+  let run = "";
+  for (let i = start; chars[i] === marker; i += step) run += marker;
+  return run.length <= MAX_EMPHASIS_LENGTH ? run : "";
+}
+
+/** Indica se a última ocorrência de `marker` em `chars` abre uma ênfase ("*texto"). */
+function hasOpenEmphasis(chars: string[], marker: string): boolean {
+  for (let i = chars.length - 1; i >= 0; i--) {
+    const run = markerRun(chars, i, -1);
+    if (run === marker) {
+      const next = chars[i + 1];
+      return (
+        isBoundary(chars[i - run.length]) && next !== undefined && next !== " "
+      );
     }
+    while (i > 0 && chars[i - 1] === chars[i] && "*_".includes(chars[i])) i--;
   }
-  return filtered.replace(/ {2,}/g, " ").trim();
+  return false;
+}
+
+/**
+ * Remove emojis/pictogramas preservando acentos, CJK, cirílico e símbolos matemáticos básicos.
+ *
+ * O espaço que sobra de um emoji colado a um marcador ("*fim! 🕷️*" -> "*fim! *")
+ * impediria o Markdown de aplicar a ênfase, por isso também é removido.
+ * Manter em sincronia com `strip_emojis` em `interface/src-tauri/src/export.rs`.
+ */
+export function stripEmojis(text: string): string {
+  const chars = Array.from(text);
+  const isEmoji = (ch: string) => isEmojiCodePoint(ch.codePointAt(0) ?? 0);
+  const out: string[] = [];
+
+  for (let i = 0; i < chars.length; ) {
+    if (!isEmoji(chars[i])) {
+      out.push(chars[i++]);
+      continue;
+    }
+    let end = i;
+    while (end < chars.length && (isEmoji(chars[end]) || chars[end] === " ")) end++;
+
+    const before = markerRun(out, out.length - 1, -1);
+    const opens = before !== "" && isBoundary(out[out.length - 1 - before.length]);
+    const after = markerRun(chars, end, 1);
+    const closes = after !== "" && isBoundary(chars[end + after.length]);
+
+    if (opens && closes && before === after) {
+      // Ênfase que só continha emoji
+      out.length -= before.length;
+      end += after.length;
+    } else if (closes && hasOpenEmphasis(out, after)) {
+      while (out[out.length - 1] === " ") out.pop();
+    } else if (!opens && chars.slice(i, end).includes(" ")) {
+      out.push(" ");
+    }
+    i = end;
+  }
+  return out.join("").replace(/ {2,}/g, " ").trim();
 }
 
 function extractBraced(s: string): [string, string] | null {
