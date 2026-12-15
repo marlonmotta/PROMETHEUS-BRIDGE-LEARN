@@ -242,3 +242,75 @@ jobs:
       # Compila o binario release do Tauri com frontend embutido (evita bug npm #4828 de optional deps no @tauri-apps/cli)
       - name: Build desktop application (release binary)
         run: cargo build --manifest-path interface/src-tauri/Cargo.toml --release --locked
+
+  # ─────────────────────────────────────────────────────────────
+  # Job 5: End-to-End Tests (Playwright Chromium contra vite preview)
+  # ─────────────────────────────────────────────────────────────
+  e2e:
+    name: E2E (web Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx --workspace=web playwright install --with-deps chromium
+
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx --workspace=web playwright install-deps chromium
+
+      - name: Build web application
+        run: npm run build -w web
+
+      - name: Start preview server and run E2E tests
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:4173
+        run: |
+          npx --workspace=web vite preview --host 127.0.0.1 --port 4173 &
+          WEB_PID=$!
+          trap 'kill $WEB_PID 2>/dev/null || true' EXIT
+
+          READY=0
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:4173/ || true)
+            if [ "$code" = "200" ]; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "Preview server failed to start in time"
+            exit 1
+          fi
+
+          npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && failure() }}
+        with:
+          name: playwright-report
+          path: web/playwright-report/
+          retention-days: 14
