@@ -119,7 +119,7 @@ test.describe("Fluxo de Geracao e Navegacao", () => {
     await expect(page.getByText(/Dattebayo/i)).toBeVisible({ timeout: 15_000 });
 
     // Abre menu de exportacao e valida formatos disponiveis
-    await page.getByRole("button", { name: /Exportar/i }).first().click();
+    await page.getByRole("button", { name: /^Baixar$/i }).first().click();
     await expect(page.getByRole("menuitem", { name: /Word|\.docx/i })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: /PDF/i })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: /Markdown|\.md/i })).toBeVisible();
