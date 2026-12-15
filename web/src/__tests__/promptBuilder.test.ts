@@ -65,6 +65,46 @@ describe("buildPromptPayload", () => {
     expect(result.systemPrompt).toContain("NÃO invente nem acrescente seções extras");
   });
 
+  it("envia personalidade, bordões e equivalências da persona, sem emojis", () => {
+    const { systemPrompt } = buildPromptPayload(
+      {
+        ...mockPersona,
+        character: { ...mockPersona.character, personality_traits: ["alegre"] },
+        voice: { tone: "animado", catchphrases: ["Oi, eu sou o Goku! 🔥"] },
+        cognitive_bridge: {
+          metaphor_map: [
+            { school_concept: "Prova", persona_equivalent: "Torneio" },
+            { school_concept: "Incompleto" },
+          ],
+        },
+      },
+      "2+2",
+      "math",
+      "simple",
+      defaultSettings,
+    );
+    expect(systemPrompt).toContain("Personalidade: alegre");
+    expect(systemPrompt).toContain("Tom de voz: animado");
+    expect(systemPrompt).toContain("Bordões: Oi, eu sou o Goku!\n");
+    expect(systemPrompt).toContain("Prova = Torneio");
+    expect(systemPrompt).not.toContain("Incompleto");
+  });
+
+  it("pede imersão preservando os dados e não oferece título literal para copiar", () => {
+    const { rewriteInstruction } = buildPromptPayload(
+      mockPersona,
+      "2+2",
+      "math",
+      "simple",
+      defaultSettings,
+    );
+    expect(rewriteInstruction).toContain("IMERSÃO NO UNIVERSO DA PERSONA");
+    expect(rewriteInstruction).toContain("Mantenha idênticos os números");
+    expect(rewriteInstruction).toContain("copie o enunciado, o texto de apoio e as alternativas SEM mudar nada");
+    expect(rewriteInstruction).toContain("Narre em primeira pessoa");
+    expect(rewriteInstruction).not.toContain("Título da Atividade");
+  });
+
   it("inclui a instrução de reescrita da persona", () => {
     const result = buildPromptPayload(
       mockPersona,

@@ -270,6 +270,20 @@ export interface Persona {
     universe: string;
     /** Papel/função no universo (ex: "Mestre Ninja Lendário") */
     role: string;
+    /** Traços de personalidade (ex: "engraçado durante batalhas") */
+    personality_traits?: string[];
+  };
+  /** Como a persona fala */
+  voice?: {
+    tone?: string;
+    catchphrases?: string[];
+  };
+  /** Ponte entre conceitos escolares e o universo da persona */
+  cognitive_bridge?: {
+    metaphor_map?: {
+      school_concept?: string;
+      persona_equivalent?: string;
+    }[];
   };
   /** Configurações pedagógicas opcionais */
   pedagogy?: {
