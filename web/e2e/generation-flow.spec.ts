@@ -67,6 +67,16 @@ async function setupOnlineApp(page: Page) {
     });
   });
 
+  await page.route("**/v1/models", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [{ id: "gpt-4o-mini" }, { id: "gpt-5.4" }],
+      }),
+    });
+  });
+
   // Configura modo online com chave ficticia em sessionStorage antes de carregar /app
   await page.addInitScript(() => {
     localStorage.setItem(
@@ -81,7 +91,7 @@ async function setupOnlineApp(page: Page) {
         theme: "dark",
       }),
     );
-    sessionStorage.setItem("pbl_session_api_key", "sk-e2e-mock-only");
+    sessionStorage.setItem("pbl_api_key", "sk-e2e-mock-only");
   });
 }
 
