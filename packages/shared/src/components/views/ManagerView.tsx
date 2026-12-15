@@ -26,6 +26,10 @@ interface Props {
   onSelectedPersonaChanged: (persona: Persona | null) => void;
 }
 
+function isDeletablePersona(p: Persona): boolean {
+  return p._source === "local" || p._source === "remote";
+}
+
 export default memo(function ManagerView({
   personas,
   selectedPersona,
@@ -97,14 +101,32 @@ export default memo(function ManagerView({
     setDeleteTarget(null);
   }
 
+  const deletablePersonas = useMemo(
+    () => personas.filter(isDeletablePersona),
+    [personas],
+  );
+
+  const sortedPersonas = useMemo(
+    () =>
+      [...personas].sort((a, b) =>
+        (a.meta?.display_name || "").localeCompare(b.meta?.display_name || ""),
+      ),
+    [personas],
+  );
+
   async function doDeleteAll() {
     try {
-      const ids = personas.map((p) => p.meta?.id ?? "").filter(Boolean);
+      const ids = deletablePersonas
+        .map((p) => p.meta?.id ?? "")
+        .filter(Boolean);
       await Promise.all(ids.map((id) => onDeletePersona(id)));
-      onPersonasChanged([]);
-      onSelectedPersonaChanged(null);
+      const remaining = personas.filter((p) => !ids.includes(p.meta?.id ?? ""));
+      onPersonasChanged(remaining);
+      if (selectedPersona && ids.includes(selectedPersona.meta?.id ?? "")) {
+        onSelectedPersonaChanged(remaining[0] ?? null);
+      }
       toast(
-        t("manager.deletedCount", { count: String(personas.length) }),
+        t("manager.deletedCount", { count: String(ids.length) }),
         "success",
       );
     } catch (e) {
@@ -113,27 +135,21 @@ export default memo(function ManagerView({
     setConfirmDeleteAll(false);
   }
 
-  const localPersonas = useMemo(
-    () =>
-      personas.filter((p) => p._source === "local" || p._source === "remote"),
-    [personas],
-  );
-
   const visiblePersonas = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
-    if (!q) return localPersonas;
-    return localPersonas.filter(
+    if (!q) return sortedPersonas;
+    return sortedPersonas.filter(
       (p) =>
         (p.meta?.display_name || "").toLowerCase().includes(q) ||
         (p.character?.universe || "").toLowerCase().includes(q) ||
         (p.meta?.tags || []).some((tag) => tag.toLowerCase().includes(q)) ||
         (p.meta?.id || "").toLowerCase().includes(q),
     );
-  }, [localPersonas, deferredSearch]);
+  }, [sortedPersonas, deferredSearch]);
 
   return (
     <section className="h-full flex-1 min-h-0 flex flex-col overflow-hidden gap-5 sm:gap-6 min-w-0">
-      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-border shrink-0">
+      <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 shrink-0">
         <div className="min-w-0">
           <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-[-0.03em] text-txt leading-tight">
             {t("manager.title")}
@@ -166,9 +182,9 @@ export default memo(function ManagerView({
         </div>
       </header>
 
-      {/* Lista de personas — rolagem exclusivamente interna */}
-      <div className="bg-bg-2 border border-border rounded flex-1 min-h-0 flex flex-col overflow-hidden">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-5 py-3.5 border-b border-border shrink-0">
+      {/* Lista de personas — direto no canvas, rolagem exclusivamente interna */}
+      <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-border/50 shrink-0">
           <h2 className="text-[14px] font-semibold text-txt shrink-0">
             {t("manager.catalog")}
             {search && (
@@ -194,7 +210,7 @@ export default memo(function ManagerView({
               }}
               placeholder={t("dashboard.searchPlaceholder")}
               aria-label={t("dashboard.searchPlaceholder")}
-              className="pbl-field w-full h-10 sm:h-9 bg-bg border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] pl-9 pr-8"
+              className="pbl-field w-full h-10 sm:h-9 bg-bg-2 border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] pl-9 pr-8"
             />
             {search && (
               <button
@@ -209,25 +225,26 @@ export default memo(function ManagerView({
           </div>
         </div>
 
-        {localPersonas.length === 0 ? (
-          <div className="text-[13px] text-txt-3 text-center py-12 px-5 flex-1">
+        {sortedPersonas.length === 0 ? (
+          <div className="text-[13px] text-txt-3 text-center py-12 px-4 flex-1">
             {t("manager.empty")}
           </div>
         ) : visiblePersonas.length === 0 ? (
-          <div className="text-[13px] text-txt-3 text-center py-12 px-5 flex-1">
+          <div className="text-[13px] text-txt-3 text-center py-12 px-4 flex-1">
             {t("personas.noResults")}
           </div>
         ) : (
-          <div className="divide-y divide-border flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          <div className="space-y-0.5 py-2 flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1">
             {visiblePersonas.map((p) => {
               const sourceLabel =
                 p._source === "local"
                   ? t("manager.sourceImported")
                   : t("manager.sourceOfficial");
+              const canDelete = isDeletablePersona(p);
               return (
                 <div
                   key={p.meta?.id}
-                  className="pbl-cv-row flex items-center justify-between gap-3 sm:gap-4 px-4 sm:px-5 py-3 hover:bg-bg-3/50 transition-colors min-w-0"
+                  className="pbl-cv-row flex items-center justify-between gap-3 sm:gap-4 px-2.5 py-2.5 hover:bg-bg-2/80 rounded-sm transition-colors min-w-0"
                 >
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <div className="rounded-full overflow-hidden ring-1 ring-border shrink-0">
@@ -238,7 +255,7 @@ export default memo(function ManagerView({
                         <span className="text-[14px] font-medium text-txt truncate">
                           {p.meta?.display_name}
                         </span>
-                        <span className="text-[11px] text-txt-2 bg-bg border border-border px-2 py-0.5 rounded-sm shrink-0">
+                        <span className="text-[11px] text-txt-3 bg-bg-2 px-2 py-0.5 rounded-sm shrink-0">
                           {sourceLabel}
                         </span>
                       </div>
@@ -257,16 +274,18 @@ export default memo(function ManagerView({
                       </div>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(p)}
-                    aria-label={t("a11y.deletePersonaNamed", {
-                      name: p.meta?.display_name || "",
-                    })}
-                    className="text-txt-3 hover:text-danger hover:bg-danger/10 rounded-sm p-2 transition-colors shrink-0"
-                  >
-                    <Icon name="trash" size={14} />
-                  </button>
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(p)}
+                      aria-label={t("a11y.deletePersonaNamed", {
+                        name: p.meta?.display_name || "",
+                      })}
+                      className="text-txt-3 hover:text-danger hover:bg-danger/10 rounded-sm p-2 transition-colors shrink-0"
+                    >
+                      <Icon name="trash" size={14} />
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -274,14 +293,14 @@ export default memo(function ManagerView({
         )}
 
         {/* Rodapé separado para ação destrutiva em massa */}
-        <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-2.5 border-t border-border bg-bg/40 shrink-0">
+        <div className="flex items-center justify-between gap-3 pt-3 border-t border-border/50 shrink-0">
           <span className="text-[12px] font-mono text-txt-3 tabular-nums">
             {visiblePersonas.length} / {personas.length}
           </span>
           <button
             type="button"
             onClick={() => setConfirmDeleteAll(true)}
-            disabled={personas.length === 0}
+            disabled={deletablePersonas.length === 0}
             className="pbl-btn-danger h-8 px-3 text-[12px] whitespace-nowrap shrink-0 disabled:opacity-40"
           >
             <Icon name="trash" size={13} /> {t("manager.deleteAll")}
@@ -312,7 +331,7 @@ export default memo(function ManagerView({
         open={confirmDeleteAll}
         title={t("manager.deleteAllConfirm")}
         description={t("manager.deleteAllMessage", {
-          count: String(personas.length),
+          count: String(deletablePersonas.length),
         })}
         cancelLabel={t("manager.cancel")}
         confirmLabel={t("manager.deleteAll")}
