@@ -202,6 +202,27 @@ describe("webExportFile - edge cases", () => {
     expect(html).toContain("Velocidade Média = Distância / Tempo");
   });
 
+  // Mesmos casos do teste strip_emojis_preserva_enfase_lacunas_e_contas (export.rs)
+  it.each([
+    ["*Não desista! 🕷️*", "*Não desista!*"],
+    ["**🎯 Missão** agora", "**Missão** agora"],
+    ["Veja 🎯 **isto** e 🕷️ *aquilo*", "Veja **isto** e *aquilo*"],
+    ["* 🎯 item de lista", "* item de lista"],
+    ["_Vamos ⚽ _", "_Vamos_"],
+    ["***Top 🔥***.", "***Top***."],
+    ["- 🎯 **Meta 🎯**: ok", "- **Meta**: ok"],
+    ["**Nota: *a* 🎯**", "**Nota: *a***"],
+    ["**a** 🎯 **b**", "**a** **b**"],
+    ["x 😀*y*", "x *y*"],
+    ["*🕷️*", ""],
+    ["2 * 3 ⭐ * 4", "2 * 3 * 4"],
+    ["Nome: ____ 📝 ____", "Nome: ____ ____"],
+    ["👨‍👩‍👧 família", "família"],
+    ["🇧🇷 Brasil", "Brasil"],
+  ])("stripEmojis preserva ênfase, lacunas e contas: %s", (input, expected) => {
+    expect(stripEmojis(input)).toBe(expected);
+  });
+
   it("helpers stripEmojis, convertLatexToReadable e cleanExportText funcionam corretamente", () => {
     expect(stripEmojis("📜 Pergaminho ⚡")).toBe("Pergaminho");
     expect(

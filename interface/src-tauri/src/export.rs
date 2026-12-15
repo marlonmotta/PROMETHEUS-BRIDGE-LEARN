@@ -166,24 +166,89 @@ fn is_emoji_or_pictograph(c: char) -> bool {
     )
 }
 
-/// Remove emojis/pictogramas e normaliza espaços extras deixados após a remoção.
-fn strip_emojis(text: &str) -> String {
-    let filtered: String = text
-        .chars()
-        .filter(|c| !is_emoji_or_pictograph(*c))
-        .collect();
-    let mut out = String::with_capacity(filtered.len());
-    let mut prev_space = false;
-    for ch in filtered.chars() {
-        if ch == ' ' {
-            if !prev_space {
-                out.push(' ');
-                prev_space = true;
-            }
-        } else {
-            out.push(ch);
-            prev_space = false;
+/// Ênfase Markdown usa de 1 a 3 marcadores; sequências maiores são lacunas ("____") ou linhas.
+const MAX_EMPHASIS_LENGTH: usize = 3;
+
+fn is_boundary(c: Option<&char>) -> bool {
+    c.is_none_or(|c| c.is_whitespace() || ".,;:!?()[]\"'“”".contains(*c))
+}
+
+/// Tamanho da sequência de `*` ou `_` no início do iterador; zero se não for ênfase.
+fn marker_run<'a>(mut chars: impl Iterator<Item = &'a char>) -> (char, usize) {
+    match chars.next() {
+        Some(&m) if m == '*' || m == '_' => {
+            let len = 1 + chars.take_while(|c| **c == m).count();
+            (m, if len <= MAX_EMPHASIS_LENGTH { len } else { 0 })
         }
+        _ => (' ', 0),
+    }
+}
+
+/// Indica se a última ocorrência de `marker` abre uma ênfase ("*texto").
+fn has_open_emphasis(chars: &[char], marker: (char, usize)) -> bool {
+    let mut end = chars.len();
+    while end > 0 {
+        let c = chars[end - 1];
+        if c != '*' && c != '_' {
+            end -= 1;
+            continue;
+        }
+        let len = chars[..end].iter().rev().take_while(|x| **x == c).count();
+        let start = end - len;
+        if (c, len) == marker {
+            return is_boundary(start.checked_sub(1).map(|i| &chars[i]))
+                && chars.get(end).is_some_and(|n| *n != ' ');
+        }
+        end = start;
+    }
+    false
+}
+
+/// Remove emojis/pictogramas e normaliza espaços extras deixados após a remoção.
+///
+/// O espaço que sobra de um emoji colado a um marcador ("*fim! 🕷️*" -> "*fim! *")
+/// impediria o Markdown de aplicar a ênfase, por isso também é removido.
+/// Manter em sincronia com `stripEmojis` em `packages/shared/src/export.ts`.
+fn strip_emojis(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let mut filtered: Vec<char> = Vec::with_capacity(chars.len());
+    let mut i = 0;
+    while i < chars.len() {
+        if !is_emoji_or_pictograph(chars[i]) {
+            filtered.push(chars[i]);
+            i += 1;
+            continue;
+        }
+        let mut end = i;
+        while end < chars.len() && (is_emoji_or_pictograph(chars[end]) || chars[end] == ' ') {
+            end += 1;
+        }
+        let before = marker_run(filtered.iter().rev());
+        let opens = before.1 > 0 && is_boundary(filtered.iter().rev().nth(before.1));
+        let after = marker_run(chars[end..].iter());
+        let closes = after.1 > 0 && is_boundary(chars.get(end + after.1));
+
+        if opens && closes && before == after {
+            // Ênfase que só continha emoji
+            filtered.truncate(filtered.len() - before.1);
+            end += after.1;
+        } else if closes && has_open_emphasis(&filtered, after) {
+            while filtered.last() == Some(&' ') {
+                filtered.pop();
+            }
+        } else if !opens && chars[i..end].contains(&' ') {
+            filtered.push(' ');
+        }
+        i = end;
+    }
+
+    let mut out = String::with_capacity(text.len());
+    let mut prev_space = false;
+    for ch in filtered {
+        if ch != ' ' || !prev_space {
+            out.push(ch);
+        }
+        prev_space = ch == ' ';
     }
     out.trim().to_string()
 }
@@ -1963,6 +2028,31 @@ mod tests {
             strip_emojis("📜 Pergaminho de Treino ⚡"),
             "Pergaminho de Treino"
         );
+    }
+
+    // Mesmos casos do teste de stripEmojis (web/src/__tests__/export.test.ts)
+    #[test]
+    fn strip_emojis_preserva_enfase_lacunas_e_contas() {
+        let cases = [
+            ("*Não desista! 🕷️*", "*Não desista!*"),
+            ("**🎯 Missão** agora", "**Missão** agora"),
+            ("Veja 🎯 **isto** e 🕷️ *aquilo*", "Veja **isto** e *aquilo*"),
+            ("* 🎯 item de lista", "* item de lista"),
+            ("_Vamos ⚽ _", "_Vamos_"),
+            ("***Top 🔥***.", "***Top***."),
+            ("- 🎯 **Meta 🎯**: ok", "- **Meta**: ok"),
+            ("**Nota: *a* 🎯**", "**Nota: *a***"),
+            ("**a** 🎯 **b**", "**a** **b**"),
+            ("x 😀*y*", "x *y*"),
+            ("*🕷️*", ""),
+            ("2 * 3 ⭐ * 4", "2 * 3 * 4"),
+            ("Nome: ____ 📝 ____", "Nome: ____ ____"),
+            ("👨‍👩‍👧 família", "família"),
+            ("🇧🇷 Brasil", "Brasil"),
+        ];
+        for (input, expected) in cases {
+            assert_eq!(strip_emojis(input), expected, "entrada: {input}");
+        }
     }
 
     #[test]
