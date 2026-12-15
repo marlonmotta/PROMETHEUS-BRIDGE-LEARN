@@ -104,9 +104,9 @@ export default memo(function HomeView({
   ];
 
   return (
-    <section className="space-y-8">
+    <section className="space-y-10">
       {/* Header split: título + ação principal única */}
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-[-0.03em] text-txt leading-tight">
             {t("home.welcome")}
@@ -125,8 +125,8 @@ export default memo(function HomeView({
         </button>
       </header>
 
-      {/* Faixa de status unificada */}
-      <div className="bg-bg-2 border border-border rounded grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-border overflow-hidden">
+      {/* Faixa de status — limpa, separada por espaço e tipografia */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-4">
         {stats.map((s) => {
           const inner = (
             <>
@@ -142,7 +142,7 @@ export default memo(function HomeView({
                     />
                   )}
                   <span
-                    className={`text-[22px] sm:text-[24px] font-semibold tracking-[-0.02em] text-txt leading-tight truncate ${
+                    className={`text-[24px] sm:text-[26px] font-semibold tracking-[-0.02em] text-txt leading-tight truncate ${
                       s.mono ? "font-mono tabular-nums" : ""
                     }`}
                   >
@@ -166,7 +166,7 @@ export default memo(function HomeView({
                 key={s.id}
                 type="button"
                 onClick={() => onNavigate(s.target!)}
-                className="group px-5 py-4 flex flex-col gap-1 text-left hover:bg-bg-3/50 transition-colors"
+                className="group py-3 px-3 rounded-sm flex flex-col gap-1 text-left hover:bg-bg-2/70 transition-colors"
               >
                 {inner}
               </button>
@@ -174,7 +174,10 @@ export default memo(function HomeView({
           }
 
           return (
-            <div key={s.id} className="px-5 py-4 flex flex-col gap-1">
+            <div
+              key={s.id}
+              className="py-3 px-3 flex flex-col gap-1"
+            >
               {inner}
             </div>
           );
@@ -183,15 +186,15 @@ export default memo(function HomeView({
 
       {/* Guia de primeiro acesso (3 passos) quando não há histórico */}
       {history.length === 0 ? (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <h2 className="text-[14px] font-semibold text-txt">
             {t("home.guideTitle")}
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
             {guideSteps.map((step) => (
               <div
                 key={step.num}
-                className="bg-bg-2 border border-border rounded p-5 flex flex-col gap-2"
+                className="flex flex-col gap-2"
               >
                 <span className="text-[12px] font-mono text-accent font-medium">
                   {step.num}
@@ -217,8 +220,8 @@ export default memo(function HomeView({
           </p>
         </div>
       ) : (
-        <div>
-          <div className="flex items-center justify-between mb-3">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
             <h2 className="text-[14px] font-semibold text-txt">
               {t("home.recentHistory")}
             </h2>
@@ -227,11 +230,11 @@ export default memo(function HomeView({
             </span>
           </div>
 
-          <div className="bg-bg-2 border border-border rounded divide-y divide-border overflow-hidden">
+          <div className="space-y-0.5">
             {history.slice(0, 5).map((item, i) => (
               <div
                 key={`${item.date}-${item.persona}-${i}`}
-                className="group flex items-center justify-between gap-3 px-4 sm:px-5 py-3.5 hover:bg-bg-3/70 transition-colors min-w-0"
+                className="group flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-bg-2/80 rounded-sm transition-colors min-w-0"
               >
                 <button
                   type="button"
@@ -243,7 +246,7 @@ export default memo(function HomeView({
                   </span>
                   <div className="flex items-center gap-2 flex-wrap text-[12px] text-txt-2">
                     {item.subject && (
-                      <span className="bg-bg-3 border border-border text-txt-2 text-[12px] px-2 py-0.5 rounded-sm truncate max-w-[180px]">
+                      <span className="bg-bg-2 text-txt-2 text-[12px] px-2 py-0.5 rounded-sm truncate max-w-[180px]">
                         {item.subject}
                       </span>
                     )}

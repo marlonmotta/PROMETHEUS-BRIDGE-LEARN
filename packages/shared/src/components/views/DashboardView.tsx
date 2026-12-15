@@ -125,8 +125,8 @@ const PersonaTile = memo(function PersonaTile({
       aria-pressed={selected}
       className={`pbl-cv-tile group relative flex flex-col items-center gap-1.5 p-2 rounded-sm border text-center transition-colors min-w-0 ${
         selected
-          ? "bg-bg-3 border-accent"
-          : "bg-bg/40 border-transparent hover:bg-bg-3/70 hover:border-border"
+          ? "bg-bg-2 border-accent"
+          : "bg-transparent border-transparent hover:bg-bg-2/80"
       }`}
     >
       {isFav && (
@@ -293,7 +293,7 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
   return (
     <div
       ref={panelRef}
-      className="bg-bg-2 border border-border rounded p-3.5 sm:p-4 lg:p-5 lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden flex flex-col min-w-0"
+      className="lg:pr-6 lg:h-[calc(100dvh-3.5rem)] lg:overflow-hidden flex flex-col min-w-0"
     >
       <div className="flex items-center justify-between gap-2 mb-3 shrink-0">
         <h2 className="text-[14px] font-semibold text-txt tracking-[-0.01em] truncate">
@@ -323,7 +323,7 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
             }}
             placeholder={t("dashboard.searchPlaceholder")}
             aria-label={t("dashboard.searchPlaceholder")}
-            className="pbl-field w-full h-10 sm:h-9 bg-bg border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] pl-9 pr-8"
+            className="pbl-field w-full h-10 sm:h-9 bg-bg-2 border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] pl-9 pr-8"
           />
           {search && (
             <button
@@ -343,8 +343,8 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
             onClick={() => setFilterMenuOpen(!filterMenuOpen)}
             className={`h-10 sm:h-9 px-2.5 rounded-sm border inline-flex items-center gap-1.5 text-[12px] transition-colors ${
               isAgeFilter
-                ? "bg-bg-3 border-accent text-accent font-medium"
-                : "bg-bg border-border text-txt-2 hover:border-border-strong hover:text-txt"
+                ? "bg-bg-2 border-accent text-accent font-medium"
+                : "bg-bg-2 border-border text-txt-2 hover:border-border-strong hover:text-txt"
             }`}
             title={t("dashboard.filters")}
             aria-label={t("a11y.openFilters")}
@@ -382,8 +382,8 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
         </div>
       </div>
 
-      {/* Quick filter chips */}
-      <div className="flex items-center gap-1.5 flex-wrap mb-3 shrink-0">
+      {/* Quick filter chips — planos, sem borda em cada chip */}
+      <div className="flex items-center gap-1 flex-wrap mb-3 shrink-0">
         {QUICK_CHIPS.map((chip) => {
           const active = filter === chip.id;
           return (
@@ -392,10 +392,10 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
               type="button"
               onClick={() => setFilter(chip.id)}
               aria-pressed={active}
-              className={`px-2.5 py-1 rounded-sm text-[12px] border transition-colors ${
+              className={`px-2.5 py-1 rounded-sm text-[12px] transition-colors ${
                 active
-                  ? "bg-bg-3 border-accent text-txt font-medium"
-                  : "bg-bg border-border text-txt-2 hover:text-txt hover:border-border-strong"
+                  ? "bg-bg-3 text-txt font-medium"
+                  : "text-txt-3 hover:text-txt hover:bg-bg-2"
               }`}
             >
               {chip.label}
@@ -411,7 +411,7 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
             {Array.from({ length: 12 }).map((_, i) => (
               <div
                 key={i}
-                className="flex flex-col items-center gap-2 p-2.5 rounded-sm bg-bg/50 border border-border/50 animate-pulse"
+                className="flex flex-col items-center gap-2 p-2.5 rounded-sm bg-bg-2/60 animate-pulse"
               >
                 <div className="w-[54px] h-[54px] rounded-full bg-bg-3" />
                 <div className="h-2.5 w-14 rounded bg-bg-3" />
@@ -420,7 +420,7 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
           </div>
         ) : personas.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-10 text-center gap-3">
-            <div className="w-11 h-11 rounded-sm bg-bg-3 border border-border flex items-center justify-center text-txt-3">
+            <div className="w-11 h-11 rounded-full bg-bg-2 flex items-center justify-center text-txt-3">
               <Icon name="user" size={20} />
             </div>
             <p className="text-[13px] text-txt font-medium">
@@ -450,15 +450,15 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
         )}
       </div>
 
-      {/* Selected Persona Details */}
+      {/* Selected Persona Details — direto abaixo da lista, linha bem sutil */}
       {selectedPersona && (
-        <div className="mt-3 pt-3 border-t border-border shrink-0">
+        <div className="mt-3 pt-3.5 border-t border-border/50 shrink-0">
           <div className="flex items-center gap-3">
             <div className="rounded-full overflow-hidden ring-1 ring-border shrink-0">
               <PersonaAvatar
                 key={selectedPersona.meta.id}
                 persona={selectedPersona}
-                size={detailsOpen ? 56 : 40}
+                size={detailsOpen ? 52 : 38}
                 base={avatarBase}
               />
             </div>
@@ -470,7 +470,7 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
                 {selectedPersona.character.universe}
               </div>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={() => onToggleFavorite(selectedPersona.meta.id)}
@@ -479,10 +479,10 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
                     ? t("a11y.removeFavorite")
                     : t("a11y.addFavorite")
                 }
-                className={`w-9 h-9 sm:w-8 sm:h-8 rounded-sm border border-border flex items-center justify-center transition-colors ${
+                className={`w-8 h-8 rounded-sm flex items-center justify-center transition-colors ${
                   favorites.has(selectedPersona.meta.id)
-                    ? "bg-bg-3 text-gold border-gold/40"
-                    : "bg-bg text-txt-3 hover:text-gold hover:border-border-strong"
+                    ? "bg-gold/10 text-gold"
+                    : "text-txt-3 hover:text-gold hover:bg-bg-2"
                 }`}
               >
                 <Icon
@@ -499,7 +499,7 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
                     ? t("a11y.collapsePersonaDetails")
                     : t("a11y.expandPersonaDetails")
                 }
-                className="w-9 h-9 sm:w-8 sm:h-8 rounded-sm border border-border bg-bg text-txt-3 hover:text-txt hover:border-border-strong flex items-center justify-center transition-colors"
+                className="w-8 h-8 rounded-sm text-txt-3 hover:text-txt hover:bg-bg-2 flex items-center justify-center transition-colors"
               >
                 <Icon
                   name={detailsOpen ? "chevron-down" : "chevron-up"}
@@ -516,7 +516,7 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
                   {(selectedPersona.meta.tags || []).slice(0, 4).map((tag) => (
                     <span
                       key={tag}
-                      className="bg-bg-3 border border-border text-txt-2 text-[11px] px-2 py-0.5 rounded-sm"
+                      className="bg-bg-2 text-txt-2 text-[11px] px-2 py-0.5 rounded-sm"
                     >
                       {tag}
                     </span>
@@ -524,32 +524,30 @@ const PersonaSelectorPanel = memo(function PersonaSelectorPanel({
                 </div>
               )}
 
-              <div className="bg-bg rounded-sm border border-border p-3 space-y-2">
-                <p className="text-[12px] text-txt-2 leading-relaxed line-clamp-2">
-                  {selectedPersona.character.role}
+              <p className="text-[12px] text-txt-2 leading-relaxed line-clamp-2">
+                {selectedPersona.character.role}
+              </p>
+              {selectedPersona.prompts?.greeting && (
+                <p className="text-[12px] text-txt-3 italic leading-relaxed border-l-2 border-accent pl-2.5 line-clamp-2">
+                  “{selectedPersona.prompts.greeting}”
                 </p>
-                {selectedPersona.prompts?.greeting && (
-                  <p className="text-[12px] text-txt-3 italic leading-relaxed border-l-2 border-accent pl-2.5 line-clamp-2">
-                    “{selectedPersona.prompts.greeting}”
-                  </p>
-                )}
-                <div className="flex items-center flex-wrap gap-x-4 gap-y-1 pt-1.5 border-t border-border/70 text-[12px]">
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-txt-3">
-                      {t("dashboard.category")}:
-                    </span>
-                    <span className="text-txt font-medium">
-                      {selectedPersona.meta?.category === "fictional"
-                        ? t("dashboard.categoryFictional")
-                        : t("dashboard.categoryReal")}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-txt-3">{t("dashboard.age")}:</span>
-                    <span className="text-txt font-mono tabular-nums">
-                      {selectedPersona.meta?.target_age_range || "-"}
-                    </span>
-                  </div>
+              )}
+              <div className="flex items-center flex-wrap gap-x-4 gap-y-1 pt-1 text-[12px]">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-txt-3">
+                    {t("dashboard.category")}:
+                  </span>
+                  <span className="text-txt font-medium">
+                    {selectedPersona.meta?.category === "fictional"
+                      ? t("dashboard.categoryFictional")
+                      : t("dashboard.categoryReal")}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-txt-3">{t("dashboard.age")}:</span>
+                  <span className="text-txt font-mono tabular-nums">
+                    {selectedPersona.meta?.target_age_range || "-"}
+                  </span>
                 </div>
               </div>
             </div>
@@ -721,39 +719,37 @@ export default memo(function DashboardView({
   return (
     <section className="lg:h-full min-w-0 pb-4 lg:pb-0">
       {/* Quick jump bar on mobile / tablet (< lg) */}
-      <div className="lg:hidden flex items-center justify-between gap-2 mb-3 bg-bg-2 border border-border rounded-sm p-1.5">
-        <div className="flex items-center gap-1 flex-1 min-w-0">
-          <button
-            type="button"
-            onClick={() => scrollToRef(personasPanelRef)}
-            className="flex-1 h-9 px-2 rounded-[6px] text-[12px] font-medium text-txt-2 hover:text-txt hover:bg-bg-3 transition-colors truncate"
-          >
-            {selectedPersona
-              ? selectedPersona.meta.display_name
-              : t("dashboard.personaSelector")}
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollToRef(editorPanelRef)}
-            className="h-9 px-2.5 rounded-[6px] text-[12px] font-medium text-txt-2 hover:text-txt hover:bg-bg-3 transition-colors shrink-0"
-          >
-            {t("dashboard.contentTabShort")}
-          </button>
-          <button
-            type="button"
-            onClick={() => scrollToRef(resultPanelRef)}
-            className={`h-9 px-2.5 rounded-[6px] text-[12px] font-medium transition-colors shrink-0 ${
-              result
-                ? "text-accent bg-bg-3"
-                : "text-txt-3 hover:text-txt hover:bg-bg-3"
-            }`}
-          >
-            {t("dashboard.result")}
-          </button>
-        </div>
+      <div className="lg:hidden flex items-center gap-4 mb-5 border-b border-border/60 overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => scrollToRef(personasPanelRef)}
+          className="pb-2.5 text-[12px] font-medium text-txt-2 hover:text-txt transition-colors truncate"
+        >
+          {selectedPersona
+            ? selectedPersona.meta.display_name
+            : t("dashboard.personaSelector")}
+        </button>
+        <button
+          type="button"
+          onClick={() => scrollToRef(editorPanelRef)}
+          className="pb-2.5 text-[12px] font-medium text-txt-2 hover:text-txt transition-colors shrink-0"
+        >
+          {t("dashboard.contentTabShort")}
+        </button>
+        <button
+          type="button"
+          onClick={() => scrollToRef(resultPanelRef)}
+          className={`pb-2.5 text-[12px] font-medium transition-colors shrink-0 ${
+            result
+              ? "text-accent"
+              : "text-txt-3 hover:text-txt"
+          }`}
+        >
+          {t("dashboard.result")}
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,0.92fr)_minmax(0,1.18fr)] gap-4 lg:gap-5 lg:h-full min-w-0">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(300px,0.92fr)_minmax(0,1.18fr)] gap-8 lg:gap-0 lg:divide-x lg:divide-border/50 lg:h-full min-w-0">
         {/* ── 1. Persona Selector Panel ── */}
         <PersonaSelectorPanel
           panelRef={personasPanelRef}
@@ -769,7 +765,7 @@ export default memo(function DashboardView({
         {/* ── 2. Content Input & 3. Output Panel ── */}
         <div
           ref={editorPanelRef}
-          className="bg-bg-2 border border-border rounded p-3.5 sm:p-4 lg:p-5 flex flex-col lg:h-[calc(100dvh-3.5rem)] lg:overflow-y-auto min-w-0"
+          className="lg:pl-6 flex flex-col lg:h-[calc(100dvh-3.5rem)] lg:overflow-y-auto min-w-0"
         >
           {!resultExpanded && (
             <>
@@ -803,7 +799,7 @@ export default memo(function DashboardView({
               </div>
 
               {/* Controls row — Subject, Level, Format */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3 shrink-0">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3.5 shrink-0">
                 <div className="flex flex-col gap-1 min-w-0">
                   <label
                     htmlFor={subjectId}
@@ -818,6 +814,7 @@ export default memo(function DashboardView({
                     ariaLabel={t("dashboard.subject")}
                     onChange={onSubjectChange}
                     options={subjectOptions}
+                    className="!bg-bg-2"
                   />
                 </div>
 
@@ -835,6 +832,7 @@ export default memo(function DashboardView({
                     ariaLabel={t("dashboard.difficulty")}
                     onChange={onDifficultyChange}
                     options={difficultyOptions}
+                    className="!bg-bg-2"
                   />
                 </div>
 
@@ -852,14 +850,15 @@ export default memo(function DashboardView({
                     ariaLabel={t("dashboard.outputFormat")}
                     onChange={(v) => onSettingsChange?.({ outputFormat: v })}
                     options={formatOptions}
+                    className="!bg-bg-2"
                   />
                 </div>
               </div>
 
               {/* Content textarea */}
-              <div className="flex flex-col gap-1.5 mb-3 shrink-0 lg:flex-1 lg:min-h-[172px]">
+              <div className="flex flex-col gap-1.5 mb-3.5 shrink-0 lg:flex-1 lg:min-h-[172px]">
                 <div className="flex items-center justify-between gap-2 flex-wrap shrink-0">
-                  <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-3 flex-wrap">
                     <label
                       htmlFor={contentId}
                       className="text-[12px] text-txt-2 font-medium"
@@ -870,7 +869,7 @@ export default memo(function DashboardView({
                       <button
                         type="button"
                         onClick={onImportFile}
-                        className="inline-flex items-center gap-1 text-[12px] text-accent hover:text-accent-2 transition-colors font-medium px-2 py-0.5 rounded-sm bg-bg border border-border hover:border-border-strong"
+                        className="inline-flex items-center gap-1 text-[12px] text-accent hover:text-accent-2 transition-colors font-medium"
                         title={t("content.importFileTooltip")}
                       >
                         <Icon name="upload" size={12} />
@@ -881,7 +880,7 @@ export default memo(function DashboardView({
                       <button
                         type="button"
                         onClick={handleTryExample}
-                        className="inline-flex items-center gap-1 text-[12px] text-txt-2 hover:text-txt transition-colors px-2 py-0.5 rounded-sm bg-bg border border-border hover:border-border-strong"
+                        className="inline-flex items-center gap-1 text-[12px] text-txt-3 hover:text-txt transition-colors"
                       >
                         {t("dashboard.tryExample")}
                       </button>
@@ -918,7 +917,7 @@ export default memo(function DashboardView({
                     }
                   }}
                   placeholder={t("dashboard.contentPlaceholder")}
-                  className="pbl-field w-full h-36 lg:h-auto lg:flex-1 min-h-[84px] bg-bg border border-border rounded-sm text-txt placeholder:text-txt-3 text-[14px] sm:text-[13px] px-3.5 py-2.5 resize-none leading-relaxed"
+                  className="pbl-field w-full h-36 lg:h-auto lg:flex-1 min-h-[84px] bg-bg-2 border border-border rounded-sm text-txt placeholder:text-txt-3 text-[14px] sm:text-[13px] px-3.5 py-2.5 resize-none leading-relaxed"
                 />
               </div>
 
@@ -933,7 +932,7 @@ export default memo(function DashboardView({
                     className={`flex-1 h-11 text-[14px] ${
                       canGenerate
                         ? "pbl-btn-primary"
-                        : "inline-flex items-center justify-center gap-2 rounded-sm bg-bg-3 text-txt-3 border border-border font-medium cursor-not-allowed"
+                        : "inline-flex items-center justify-center gap-2 rounded-sm bg-bg-2 text-txt-3 border border-border font-medium cursor-not-allowed"
                     }`}
                   >
                     {generating ? (
@@ -983,16 +982,16 @@ export default memo(function DashboardView({
             className={`${
               resultExpanded
                 ? "flex-1 flex flex-col min-h-[320px]"
-                : "mt-4 pt-3.5 border-t border-border shrink-0 lg:shrink lg:flex-[1.15] flex flex-col min-h-[200px]"
+                : "mt-6 pt-5 border-t border-border/50 shrink-0 lg:shrink lg:flex-[1.15] flex flex-col min-h-[200px]"
             }`}
           >
-            <div className="flex items-center justify-between gap-2 mb-2.5 flex-wrap">
-              <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center justify-between gap-2 mb-3 flex-wrap">
+              <div className="flex items-center gap-2.5 flex-wrap">
                 <span className="text-[13px] font-semibold text-txt">
                   {t("dashboard.result")}
                 </span>
                 {result && !isManual && (
-                  <div className="inline-flex items-center bg-bg border border-border rounded-sm p-0.5">
+                  <div className="inline-flex items-center bg-bg-2 rounded-sm p-0.5">
                     <button
                       type="button"
                       onClick={() => setResultViewMode("preview")}
@@ -1022,14 +1021,14 @@ export default memo(function DashboardView({
               </div>
 
               {result && (
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="flex items-center gap-1 flex-wrap">
                   {onExport && !isManual && (
                     <ExportMenu onExport={onExport} compact />
                   )}
                   <button
                     type="button"
                     onClick={copyResult}
-                    className="text-[12px] text-txt-2 bg-bg border border-border rounded-sm px-2.5 py-1.5 sm:py-1 hover:border-border-strong hover:text-txt transition-colors inline-flex items-center gap-1"
+                    className="text-[12px] text-txt-2 hover:text-txt hover:bg-bg-2 rounded-sm px-2.5 py-1.5 sm:py-1 transition-colors inline-flex items-center gap-1"
                   >
                     <Icon name={copied ? "check" : "copy"} size={12} />
                     <span>
@@ -1040,10 +1039,10 @@ export default memo(function DashboardView({
                     type="button"
                     onClick={handleSave}
                     disabled={resultSaved}
-                    className={`text-[12px] border rounded-sm px-2.5 py-1.5 sm:py-1 inline-flex items-center gap-1 transition-colors ${
+                    className={`text-[12px] rounded-sm px-2.5 py-1.5 sm:py-1 inline-flex items-center gap-1 transition-colors ${
                       resultSaved
-                        ? "text-ok border-ok/30 bg-ok/10 cursor-default"
-                        : "text-txt-2 bg-bg border-border hover:border-border-strong hover:text-txt"
+                        ? "text-ok bg-ok/10 cursor-default"
+                        : "text-txt-2 hover:text-txt hover:bg-bg-2"
                     }`}
                   >
                     <Icon name={resultSaved ? "check" : "save"} size={12} />
@@ -1054,7 +1053,7 @@ export default memo(function DashboardView({
                   <button
                     type="button"
                     onClick={() => setResultExpanded((v) => !v)}
-                    className="text-[12px] text-txt-2 bg-bg border border-border rounded-sm px-2 py-1.5 sm:py-1 hover:border-border-strong hover:text-txt transition-colors inline-flex items-center gap-1"
+                    className="text-[12px] text-txt-2 hover:text-txt hover:bg-bg-2 rounded-sm px-2 py-1.5 sm:py-1 transition-colors inline-flex items-center gap-1"
                   >
                     <Icon
                       name={resultExpanded ? "minimize" : "maximize"}
@@ -1072,7 +1071,7 @@ export default memo(function DashboardView({
 
             {/* Guided banner in Manual Mode when result is ready */}
             {result && isManual && (
-              <div className="mb-2.5 p-3 rounded-sm bg-bg border border-accent/40 flex flex-col gap-2">
+              <div className="mb-3 pl-3.5 pr-3 py-3 rounded-r-sm bg-bg-2/70 border-l-2 border-accent flex flex-col gap-2">
                 <p className="text-[12px] text-txt leading-relaxed">
                   {t("dashboard.manualResultGuide")}
                 </p>
@@ -1097,7 +1096,7 @@ export default memo(function DashboardView({
                         href={chat.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-bg-2 border border-border text-txt-2 hover:text-txt hover:border-border-strong transition-colors"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-bg-3/70 text-txt-2 hover:text-txt hover:bg-bg-3 transition-colors"
                       >
                         <span>{chat.name}</span>
                         <Icon name="external-link" size={11} />
@@ -1108,20 +1107,20 @@ export default memo(function DashboardView({
               </div>
             )}
 
-            <div className="bg-bg border border-border rounded-sm px-4 py-3 overflow-y-auto overscroll-contain min-h-[140px] max-h-[55dvh] lg:max-h-none lg:flex-1 min-w-0 break-words">
+            <div className="overflow-y-auto overscroll-contain min-h-[140px] max-h-[55dvh] lg:max-h-none lg:flex-1 min-w-0 break-words pr-1">
               {result ? (
                 !isManual && resultViewMode === "preview" && renderedResultHtml ? (
                   <div
-                    className="prose text-[13px] max-w-none"
+                    className="prose text-[13px] max-w-none py-1"
                     dangerouslySetInnerHTML={{ __html: renderedResultHtml }}
                   />
                 ) : (
-                  <pre className="font-mono text-[12px] text-txt leading-relaxed whitespace-pre-wrap break-words m-0">
+                  <pre className="font-mono text-[12px] text-txt leading-relaxed whitespace-pre-wrap break-words m-0 bg-bg-2/70 rounded-sm px-4 py-3">
                     {result}
                   </pre>
                 )
               ) : isManual ? (
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 py-1">
                   <p className="text-[13px] font-medium text-txt">
                     {t("dashboard.manualBannerTitle")}
                   </p>
@@ -1130,7 +1129,7 @@ export default memo(function DashboardView({
                   </p>
                 </div>
               ) : (
-                <p className="text-[13px] text-txt-3 leading-relaxed">
+                <p className="text-[13px] text-txt-3 leading-relaxed py-1">
                   {t("dashboard.resultPlaceholder")}
                 </p>
               )}

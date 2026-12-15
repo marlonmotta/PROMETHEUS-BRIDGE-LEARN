@@ -35,6 +35,7 @@ interface Props {
   placeholder?: string;
   customInputPlaceholder?: string;
   ariaLabel?: string;
+  className?: string;
   loading?: boolean;
   disabled?: boolean;
 }
@@ -58,6 +59,7 @@ export default memo(function ModelPicker({
   placeholder,
   customInputPlaceholder,
   ariaLabel,
+  className = "",
   loading = false,
   disabled = false,
 }: Props) {
@@ -538,7 +540,7 @@ export default memo(function ModelPicker({
         }}
         className={`pbl-field w-full h-10 px-3.5 inline-flex items-center justify-between gap-2 bg-bg border rounded-sm text-[13px] text-left transition-colors ${
           open ? "border-accent" : "border-border hover:border-border-strong"
-        } ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+        } ${disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"} ${className}`}
       >
         <span
           className={`truncate flex items-center gap-2 min-w-0 ${
@@ -578,7 +580,7 @@ export default memo(function ModelPicker({
           onChange={(e) => onChange(e.target.value)}
           placeholder={customInputPlaceholder || t("settings.modelPlaceholder")}
           aria-label={t("settings.modelsCustomOption")}
-          className={`${INPUT_CLASS} font-mono`}
+          className={`${INPUT_CLASS} font-mono ${className}`}
         />
       )}
 

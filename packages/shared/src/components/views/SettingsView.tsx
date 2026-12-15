@@ -74,7 +74,7 @@ type TestConnectionState =
   | { status: "error"; message: string };
 
 const INPUT_CLASS =
-  "pbl-field h-10 bg-bg border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] px-3.5";
+  "pbl-field h-10 bg-bg-2 border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] px-3.5";
 
 export default memo(function SettingsView({
   settings,
@@ -407,80 +407,82 @@ export default memo(function SettingsView({
   ];
 
   return (
-    <section className="space-y-6 pb-20">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-border">
-        <div>
-          <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-[-0.03em] text-txt leading-tight">
-            {t("settings.title")}
-          </h1>
-          <p className="text-[14px] text-txt-2 mt-1.5">
-            {t("settings.subtitle")}
-          </p>
-        </div>
+    <section className="space-y-8 pb-20">
+      <div>
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6">
+          <div>
+            <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-[-0.03em] text-txt leading-tight">
+              {t("settings.title")}
+            </h1>
+            <p className="text-[14px] text-txt-2 mt-1.5">
+              {t("settings.subtitle")}
+            </p>
+          </div>
 
-        {!hasUnsavedChanges && (
-          <button
-            type="button"
-            onClick={save}
-            className="pbl-btn-secondary h-10 px-4 text-[13px] w-full sm:w-auto shrink-0"
-          >
-            <Icon name="save" size={14} /> {t("settings.save")}
-          </button>
-        )}
-      </header>
-
-      {/* Tabs navigation — wraps cleanly at 320px with WAI-ARIA arrow key support */}
-      <div
-        role="tablist"
-        aria-label={t("settings.title")}
-        className="flex flex-wrap items-center gap-1 p-1 bg-bg-2 border border-border rounded-sm"
-      >
-        {tabs.map((tab, idx) => {
-          const active = activeTab === tab.id;
-          return (
+          {!hasUnsavedChanges && (
             <button
-              key={tab.id}
-              ref={(el) => {
-                tabRefs.current[idx] = el;
-              }}
-              id={`${tabBaseId}-tab-${tab.id}`}
               type="button"
-              role="tab"
-              aria-selected={active}
-              aria-controls={`${tabBaseId}-panel-${tab.id}`}
-              tabIndex={active ? 0 : -1}
-              onClick={() => setActiveTab(tab.id)}
-              onKeyDown={(e) => {
-                if (e.key === "ArrowRight") {
-                  e.preventDefault();
-                  const next = (idx + 1) % tabs.length;
-                  setActiveTab(tabs[next].id);
-                  tabRefs.current[next]?.focus();
-                } else if (e.key === "ArrowLeft") {
-                  e.preventDefault();
-                  const prev = (idx - 1 + tabs.length) % tabs.length;
-                  setActiveTab(tabs[prev].id);
-                  tabRefs.current[prev]?.focus();
-                } else if (e.key === "Home") {
-                  e.preventDefault();
-                  setActiveTab(tabs[0].id);
-                  tabRefs.current[0]?.focus();
-                } else if (e.key === "End") {
-                  e.preventDefault();
-                  setActiveTab(tabs[tabs.length - 1].id);
-                  tabRefs.current[tabs.length - 1]?.focus();
-                }
-              }}
-              className={`flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-[6px] text-[12px] sm:text-[13px] font-medium whitespace-nowrap transition-colors ${
-                active
-                  ? "bg-bg-3 text-txt border border-border-strong"
-                  : "text-txt-2 hover:text-txt border border-transparent"
-              }`}
+              onClick={save}
+              className="pbl-btn-secondary h-9 px-3.5 text-[13px] w-full sm:w-auto shrink-0"
             >
-              {tab.label}
+              <Icon name="save" size={14} /> {t("settings.save")}
             </button>
-          );
-        })}
+          )}
+        </header>
+
+        {/* Tabs em linha (underline) — sem caixa em volta, com suporte WAI-ARIA */}
+        <div
+          role="tablist"
+          aria-label={t("settings.title")}
+          className="flex items-center gap-6 border-b border-border/60 overflow-x-auto"
+        >
+          {tabs.map((tab, idx) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[idx] = el;
+                }}
+                id={`${tabBaseId}-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`${tabBaseId}-panel-${tab.id}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    const next = (idx + 1) % tabs.length;
+                    setActiveTab(tabs[next].id);
+                    tabRefs.current[next]?.focus();
+                  } else if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    const prev = (idx - 1 + tabs.length) % tabs.length;
+                    setActiveTab(tabs[prev].id);
+                    tabRefs.current[prev]?.focus();
+                  } else if (e.key === "Home") {
+                    e.preventDefault();
+                    setActiveTab(tabs[0].id);
+                    tabRefs.current[0]?.focus();
+                  } else if (e.key === "End") {
+                    e.preventDefault();
+                    setActiveTab(tabs[tabs.length - 1].id);
+                    tabRefs.current[tabs.length - 1]?.focus();
+                  }
+                }}
+                className={`relative pb-3 text-[13px] font-medium whitespace-nowrap transition-colors ${
+                  active
+                    ? "text-txt after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-accent after:rounded-full"
+                    : "text-txt-3 hover:text-txt"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* ── Tab 1: Geral ── */}
@@ -489,20 +491,20 @@ export default memo(function SettingsView({
           id={`${tabBaseId}-panel-general`}
           role="tabpanel"
           aria-labelledby={`${tabBaseId}-tab-general`}
-          className="space-y-5"
+          className="space-y-8"
         >
-          {/* Aparência e Idioma */}
-          <div className="bg-bg-2 border border-border rounded p-5 sm:p-6 divide-y divide-border">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-5">
+          <div className="space-y-5">
+            {/* Tema */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-6">
               <div>
-                <h2 className="text-[14px] font-semibold text-txt">
+                <h2 className="text-[14px] font-medium text-txt">
                   {t("settings.theme")}
                 </h2>
               </div>
               <div
                 role="radiogroup"
                 aria-label={t("settings.theme")}
-                className="grid grid-cols-3 gap-1 p-1 bg-bg border border-border rounded-sm w-full sm:w-auto"
+                className="grid grid-cols-3 gap-0.5 p-1 bg-bg-2 rounded-sm w-full sm:w-auto"
               >
                 {(
                   [
@@ -523,10 +525,10 @@ export default memo(function SettingsView({
                         applyTheme(opt.value);
                         onSave({ ...settings, theme: opt.value });
                       }}
-                      className={`inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1.5 rounded-[6px] text-[12px] font-medium transition-colors min-w-0 ${
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12px] font-medium transition-colors min-w-0 ${
                         active
-                          ? "bg-bg-3 text-txt border border-border-strong"
-                          : "text-txt-2 hover:text-txt border border-transparent"
+                          ? "bg-bg-3 text-txt"
+                          : "text-txt-3 hover:text-txt"
                       }`}
                     >
                       <Icon
@@ -541,14 +543,15 @@ export default memo(function SettingsView({
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pt-5">
+            {/* Idioma da interface */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-6">
               <label
                 htmlFor={langId}
-                className="text-[14px] font-semibold text-txt"
+                className="text-[14px] font-medium text-txt"
               >
                 {t("settings.interfaceLanguage")}
               </label>
-              <div className="w-full sm:w-[220px]">
+              <div className="w-full sm:w-[240px]">
                 <Select
                   id={langId}
                   value={local.interfaceLanguage}
@@ -561,14 +564,15 @@ export default memo(function SettingsView({
                     value: k,
                     label: v,
                   }))}
+                  className="!bg-bg-2"
                 />
               </div>
             </div>
           </div>
 
           {/* Padrão das atividades geradas */}
-          <div className="bg-bg-2 border border-border rounded p-5 sm:p-6">
-            <h2 className="text-[14px] font-semibold text-txt mb-4">
+          <div className="pt-7 border-t border-border/45 space-y-4">
+            <h2 className="text-[14px] font-medium text-txt">
               {t("settings.output")}
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -588,6 +592,7 @@ export default memo(function SettingsView({
                     value: k,
                     label: v,
                   }))}
+                  className="!bg-bg-2"
                 />
               </div>
               <div className="flex flex-col gap-1.5">
@@ -606,6 +611,7 @@ export default memo(function SettingsView({
                     value: k,
                     label: v,
                   }))}
+                  className="!bg-bg-2"
                 />
               </div>
             </div>
@@ -619,10 +625,11 @@ export default memo(function SettingsView({
           id={`${tabBaseId}-panel-ai`}
           role="tabpanel"
           aria-labelledby={`${tabBaseId}-tab-ai`}
-          className="space-y-5"
+          className="space-y-8"
         >
-          <div className="bg-bg-2 border border-border rounded p-5 sm:p-6">
-            <h2 className="text-[14px] font-semibold text-txt mb-4">
+          {/* Escolha de modo — aqui os cards têm função interativa real (radio group) */}
+          <div>
+            <h2 className="text-[14px] font-medium text-txt mb-3.5">
               {t("settings.aiMode")}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -635,13 +642,13 @@ export default memo(function SettingsView({
                     key={m.value}
                     className={`flex flex-col gap-2 p-4 rounded-sm border transition-colors ${
                       disabled
-                        ? "border-border opacity-45 cursor-not-allowed bg-bg/40"
+                        ? "border-border/60 opacity-45 cursor-not-allowed bg-bg-2/30"
                         : "cursor-pointer"
                     } ${
                       selected
-                        ? "border-accent bg-bg-3"
+                        ? "border-accent bg-bg-2"
                         : !disabled
-                          ? "border-border bg-bg hover:border-border-strong"
+                          ? "border-border bg-bg-2/40 hover:bg-bg-2 hover:border-border-strong"
                           : ""
                     }`}
                   >
@@ -663,7 +670,7 @@ export default memo(function SettingsView({
                         </strong>
                       </div>
                       {disabled && (
-                        <span className="text-[11px] text-gold px-1.5 py-0.5 rounded-sm bg-bg-3 border border-border shrink-0">
+                        <span className="text-[11px] text-gold px-1.5 py-0.5 rounded-sm bg-bg-3 shrink-0">
                           {t("settings.desktopOnly")}
                         </span>
                       )}
@@ -678,11 +685,11 @@ export default memo(function SettingsView({
           </div>
 
           {local.mode === "offline" && ollamaOnline !== undefined && (
-            <div className="bg-bg-2 border border-border rounded p-5 sm:p-6">
-              <h2 className="text-[14px] font-semibold text-txt mb-4">
+            <div className="space-y-4">
+              <h2 className="text-[14px] font-medium text-txt">
                 {t("settings.ollama")}
               </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <label
@@ -716,6 +723,7 @@ export default memo(function SettingsView({
                       placeholder={t("settings.selectModel")}
                       customInputPlaceholder={t("settings.ollamaModelPlaceholder")}
                       ariaLabel={t("settings.ollamaModel")}
+                      className="!bg-bg-2"
                       loading={ollamaLoading}
                     />
                   ) : (
@@ -755,7 +763,7 @@ export default memo(function SettingsView({
                   />
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <div className="flex items-center gap-2 text-[13px] text-txt-2">
                   <span
                     className={`w-2 h-2 rounded-full inline-block ${
@@ -789,7 +797,7 @@ export default memo(function SettingsView({
               {testState.status === "success" && (
                 <div
                   role="status"
-                  className="mt-3 px-3 py-2 rounded-sm bg-ok/10 border border-ok/30 text-[12px] text-ok flex items-center gap-2"
+                  className="px-3 py-2 rounded-sm bg-ok/10 border border-ok/25 text-[12px] text-ok flex items-center gap-2"
                 >
                   <Icon name="check" size={13} className="shrink-0" />
                   <span>
@@ -803,7 +811,7 @@ export default memo(function SettingsView({
               {testState.status === "error" && (
                 <div
                   role="alert"
-                  className="mt-3 px-3 py-2 rounded-sm bg-danger/10 border border-danger/30 text-[12px] text-danger flex items-start gap-2"
+                  className="px-3 py-2 rounded-sm bg-danger/10 border border-danger/25 text-[12px] text-danger flex items-start gap-2"
                 >
                   <Icon name="alert-triangle" size={13} className="shrink-0 mt-0.5" />
                   <span>{testState.message}</span>
@@ -813,8 +821,8 @@ export default memo(function SettingsView({
           )}
 
           {local.mode === "online" && (
-            <div className="bg-bg-2 border border-border rounded p-5 sm:p-6 space-y-4">
-              <h2 className="text-[14px] font-semibold text-txt">
+            <div className="space-y-5">
+              <h2 className="text-[14px] font-medium text-txt">
                 {t("settings.providerOnline")}
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -843,6 +851,7 @@ export default memo(function SettingsView({
                       { value: "groq", label: t("settings.providerGroq") },
                       { value: "gemini", label: t("settings.providerGemini") },
                     ]}
+                    className="!bg-bg-2"
                   />
                 </div>
 
@@ -884,6 +893,7 @@ export default memo(function SettingsView({
                       t("settings.modelPlaceholder")
                     }
                     ariaLabel={t("settings.model")}
+                    className="!bg-bg-2"
                     loading={modelStatus === "loading"}
                   />
                   {onListModels && (
@@ -974,7 +984,7 @@ export default memo(function SettingsView({
                 {detectedProvider &&
                   detectedProvider !== local.provider &&
                   providerLabels[detectedProvider] && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-sm bg-bg border border-accent/40 text-[12px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-sm bg-bg-2 border border-accent/40 text-[12px]">
                       <span className="text-txt-2 flex items-center gap-1.5">
                         <Icon name="info" size={13} className="text-accent shrink-0" />
                         {t("settings.detectedProviderHint", {
@@ -999,7 +1009,7 @@ export default memo(function SettingsView({
               </div>
 
               {onTestConnection && (
-                <div className="pt-3 border-t border-border space-y-2.5">
+                <div className="pt-2 space-y-2.5">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <p className="text-[12px] text-txt-3">
                       {t("settings.testConnectionHint")}
@@ -1026,7 +1036,7 @@ export default memo(function SettingsView({
                   {testState.status === "success" && (
                     <div
                       role="status"
-                      className="px-3 py-2 rounded-sm bg-ok/10 border border-ok/30 text-[12px] text-ok flex items-center gap-2"
+                      className="px-3 py-2 rounded-sm bg-ok/10 border border-ok/25 text-[12px] text-ok flex items-center gap-2"
                     >
                       <Icon name="check" size={13} className="shrink-0" />
                       <span>
@@ -1041,7 +1051,7 @@ export default memo(function SettingsView({
                   {testState.status === "error" && (
                     <div
                       role="alert"
-                      className="px-3 py-2 rounded-sm bg-danger/10 border border-danger/30 text-[12px] text-danger flex items-start gap-2"
+                      className="px-3 py-2 rounded-sm bg-danger/10 border border-danger/25 text-[12px] text-danger flex items-start gap-2"
                     >
                       <Icon name="alert-triangle" size={13} className="shrink-0 mt-0.5" />
                       <span>{testState.message}</span>
@@ -1060,12 +1070,12 @@ export default memo(function SettingsView({
           id={`${tabBaseId}-panel-data`}
           role="tabpanel"
           aria-labelledby={`${tabBaseId}-tab-data`}
-          className="space-y-5"
+          className="space-y-8"
         >
-          {/* Resumo do histórico (sem duplicar lista completa) */}
-          <div className="bg-bg-2 border border-border rounded p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          {/* Histórico */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="text-[14px] font-semibold text-txt">
+              <h2 className="text-[14px] font-medium text-txt">
                 {t("settings.historyTitle")}
               </h2>
               <p className="text-[13px] text-txt-2 mt-1">
@@ -1080,85 +1090,87 @@ export default memo(function SettingsView({
               <button
                 type="button"
                 onClick={() => setConfirmClear(true)}
-                className="pbl-btn-danger text-[13px] px-4 py-2 shrink-0"
+                className="pbl-btn-danger text-[13px] px-3.5 py-2 shrink-0"
               >
                 <Icon name="trash" size={14} /> {t("settings.clearHistory")}
               </button>
             )}
           </div>
 
-          {/* Sobre + Suporte */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="bg-bg-2 border border-border rounded p-5 sm:p-6 flex flex-col">
-              <h2 className="text-[14px] font-semibold text-txt mb-4">
-                {t("settings.about")}
+          {/* Suporte (Desktop) */}
+          {onDownloadLogs && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="max-w-[560px]">
+                <h2 className="text-[14px] font-medium text-txt">
+                  {t("settings.supportTitle")}
+                </h2>
+                <p
+                  className="text-[13px] text-txt-2 leading-relaxed mt-1"
+                  dangerouslySetInnerHTML={{ __html: t("settings.supportDesc") }}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => onDownloadLogs()}
+                className="pbl-btn-secondary text-[13px] px-3.5 py-2 shrink-0 self-start sm:self-center"
+              >
+                <Icon name="download" size={14} /> {t("settings.downloadLog")}
+              </button>
+            </div>
+          )}
+
+          {/* Sobre */}
+          <div className="space-y-3.5">
+            <h2 className="text-[14px] font-medium text-txt">
+              {t("settings.about")}
+            </h2>
+            <dl className="space-y-2 text-[13px] max-w-[440px]">
+              <div className="flex justify-between">
+                <dt className="text-txt-3">{t("settings.version")}</dt>
+                <dd className="text-txt font-mono tabular-nums">
+                  v{APP_VERSION}
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-txt-3">{t("settings.repository")}</dt>
+                <dd>
+                  <a
+                    href="https://github.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent hover:text-accent-2 underline underline-offset-4"
+                  >
+                    GitHub
+                  </a>
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-txt-3">{t("settings.platform")}</dt>
+                <dd className="text-txt font-medium">{platform}</dd>
+              </div>
+            </dl>
+            <p className="text-[12px] text-txt-3 leading-relaxed">
+              {t("settings.aboutDescription")}
+            </p>
+          </div>
+
+          {/* Restaurar padrões */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-7 border-t border-border/45">
+            <div className="max-w-[560px]">
+              <h2 className="text-[14px] font-medium text-danger">
+                {t("settings.dangerZone")}
               </h2>
-              <dl className="divide-y divide-border text-[13px] flex-1">
-                <div className="flex justify-between py-2.5 first:pt-0">
-                  <dt className="text-txt-2">{t("settings.version")}</dt>
-                  <dd className="text-txt font-mono tabular-nums">
-                    v{APP_VERSION}
-                  </dd>
-                </div>
-                <div className="flex justify-between py-2.5">
-                  <dt className="text-txt-2">{t("settings.repository")}</dt>
-                  <dd>
-                    <a
-                      href="https://github.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-accent hover:text-accent-2 underline underline-offset-4"
-                    >
-                      GitHub
-                    </a>
-                  </dd>
-                </div>
-                <div className="flex justify-between py-2.5">
-                  <dt className="text-txt-2">{t("settings.platform")}</dt>
-                  <dd className="text-txt font-medium">{platform}</dd>
-                </div>
-              </dl>
-              <p className="text-[12px] text-txt-3 pt-3 mt-2 border-t border-border leading-relaxed">
-                {t("settings.aboutDescription")}
+              <p className="text-[13px] text-txt-2 leading-relaxed mt-1">
+                {t("settings.dangerZoneDesc")}
               </p>
             </div>
-
-            <div className="flex flex-col gap-5">
-              {onDownloadLogs && (
-                <div className="bg-bg-2 border border-border rounded p-5 sm:p-6">
-                  <h2 className="text-[14px] font-semibold text-txt mb-2">
-                    {t("settings.supportTitle")}
-                  </h2>
-                  <p
-                    className="text-[13px] text-txt-2 leading-relaxed mb-4"
-                    dangerouslySetInnerHTML={{ __html: t("settings.supportDesc") }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => onDownloadLogs()}
-                    className="pbl-btn-secondary text-[13px] px-4 py-2"
-                  >
-                    <Icon name="download" size={14} /> {t("settings.downloadLog")}
-                  </button>
-                </div>
-              )}
-
-              <div className="bg-bg-2 border border-danger/30 rounded p-5 sm:p-6">
-                <h2 className="text-[14px] font-semibold text-danger mb-1.5">
-                  {t("settings.dangerZone")}
-                </h2>
-                <p className="text-[13px] text-txt-2 leading-relaxed mb-4">
-                  {t("settings.dangerZoneDesc")}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(true)}
-                  className="pbl-btn-danger text-[13px] px-4 py-2"
-                >
-                  <Icon name="trash" size={14} /> {t("settings.resetAll")}
-                </button>
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="pbl-btn-danger text-[13px] px-3.5 py-2 shrink-0 self-start sm:self-center"
+            >
+              <Icon name="trash" size={14} /> {t("settings.resetAll")}
+            </button>
           </div>
         </div>
       )}

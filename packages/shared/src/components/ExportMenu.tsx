@@ -197,8 +197,10 @@ export default memo(function ExportMenu({ onExport, compact = false }: Props) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        className={`inline-flex items-center gap-1.5 rounded-sm bg-bg border border-border text-txt hover:border-border-strong hover:bg-bg-3 transition-colors font-medium ${
-          compact ? "text-[12px] px-2.5 py-1.5 sm:py-1" : "text-[12px] px-3 py-1.5"
+        className={`inline-flex items-center gap-1.5 rounded-sm transition-colors font-medium ${
+          compact
+            ? "text-[12px] px-2.5 py-1.5 sm:py-1 text-txt hover:bg-bg-2"
+            : "text-[12px] px-3 py-1.5 bg-bg-2 border border-border text-txt hover:border-border-strong hover:bg-bg-3"
         }`}
       >
         <Icon name="download" size={13} className="text-accent shrink-0" />
