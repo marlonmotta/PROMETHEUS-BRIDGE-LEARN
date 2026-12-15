@@ -4,7 +4,11 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { buildPromptPayload } from "@pbl/shared/promptBuilder";
+import {
+  buildPromptPayload,
+  sanitizePersonaRewriteInstruction,
+  sanitizePersonaSystemPrompt,
+} from "@pbl/shared/promptBuilder";
 import type { Persona, Settings } from "@pbl/shared/constants";
 
 const mockPersona: Persona = {
@@ -48,7 +52,7 @@ const defaultSettings: Settings = {
 };
 
 describe("buildPromptPayload", () => {
-  it("usa o system_prompt da persona", () => {
+  it("usa o system_prompt da persona acompanhado das regras de escopo", () => {
     const result = buildPromptPayload(
       mockPersona,
       "Conteúdo teste",
@@ -56,7 +60,9 @@ describe("buildPromptPayload", () => {
       "simple",
       defaultSettings,
     );
-    expect(result.systemPrompt).toBe("Você é o Goku, um guerreiro Saiyajin.");
+    expect(result.systemPrompt).toContain("Você é o Goku, um guerreiro Saiyajin.");
+    expect(result.systemPrompt).toContain("REGRAS DE ESCOPO E ESTRUTURA");
+    expect(result.systemPrompt).toContain("NÃO invente nem acrescente seções extras");
   });
 
   it("inclui a instrução de reescrita da persona", () => {
@@ -175,7 +181,7 @@ describe("buildPromptPayload", () => {
       "simple",
       defaultSettings,
     );
-    expect(result.systemPrompt).toBe("Sys prompt");
+    expect(result.systemPrompt).toContain("Sys prompt");
     expect(result.rewriteInstruction).toContain("Rewrite");
     expect(result.rewriteInstruction).toContain("Conteúdo");
   });
@@ -259,7 +265,7 @@ describe("buildPromptPayload", () => {
 
   // ── Modo manual ─────────────────────────────────────────────────────────────
 
-  it("modo manual retorna prompt sem system_prompt no modo manual", () => {
+  it("modo manual retorna systemPrompt com identidade e regras de escopo", () => {
     const manualSettings: Settings = {
       ...defaultSettings,
       mode: "manual" as const,
@@ -271,7 +277,8 @@ describe("buildPromptPayload", () => {
       "simple",
       manualSettings,
     );
-    expect(result.systemPrompt).toBe("Você é o Goku, um guerreiro Saiyajin.");
+    expect(result.systemPrompt).toContain("Você é o Goku, um guerreiro Saiyajin.");
+    expect(result.systemPrompt).toContain("REGRAS DE ESCOPO E ESTRUTURA");
   });
 
   // ── Provedores não testados ──────────────────────────────────────────────────
@@ -316,6 +323,57 @@ describe("buildPromptPayload", () => {
     expect(result.rewriteInstruction).toContain("crases");
     expect(result.rewriteInstruction).toContain("EXTENSÃO PROPORCIONAL E CONCISÃO");
     expect(result.rewriteInstruction).toContain("NÃO inclua gabarito");
+  });
+
+  it("sanitiza cláusulas legadas de desafio, glossário e simulado de personas importadas", () => {
+    const legacyPersona: Persona = {
+      meta: { id: "legacy-ninja", display_name: "Legacy Ninja" },
+      character: { universe: "Naruto", role: "Sensei" },
+      prompts: {
+        system_prompt:
+          "Você é um sensei. Regras: (1) Tom encorajador. (2) 'Missão Ninja' ao final. (3) Simulado limpo. (4) Glossário. (5) 100% seguro.",
+        rewrite_instruction:
+          "Reescreva no universo ninja. Mantenha TODO o conteúdo. Ao final de cada seção, inclua uma 'Missão Ninja' como desafio prático. Finalize com glossário temático e simulado limpo (sem referências ao anime).",
+      },
+    };
+
+    const result = buildPromptPayload(
+      legacyPersona,
+      "Questão 1. Quanto é 2 + 2?",
+      "math",
+      "simple",
+      defaultSettings,
+    );
+
+    expect(result.systemPrompt).toContain("(1) Tom encorajador. (2) 100% seguro.");
+    expect(result.systemPrompt).not.toContain("Missão Ninja");
+    expect(result.systemPrompt).not.toContain("Simulado limpo");
+    expect(result.rewriteInstruction).toContain("Reescreva no universo ninja.");
+    expect(result.rewriteInstruction).not.toContain("Missão Ninja");
+    expect(result.rewriteInstruction).not.toContain("Finalize com glossário");
+  });
+
+  it("não remove regras que proíbem seções extras nem menções neutras em personas", () => {
+    const sp =
+      "Você é o Goku. Regras: (1) Energia alta. (2) NÃO adicione seções extras como 'Glossário' ou 'Gabarito'.";
+    expect(sanitizePersonaSystemPrompt(sp)).toBe(sp);
+
+    const ri =
+      "Adapte o texto sem adicionar novas perguntas, desafios extras, gabarito ou glossário.";
+    expect(sanitizePersonaRewriteInstruction(ri)).toBe(ri);
+  });
+
+  it("formatos summary, exercises e lesson_plan não induzem geração de simulado limpo da persona", () => {
+    for (const fmt of ["summary", "exercises", "lesson_plan"] as const) {
+      const result = buildPromptPayload(
+        mockPersona,
+        "Conteúdo",
+        "math",
+        "simple",
+        { ...defaultSettings, outputFormat: fmt },
+      );
+      expect(result.rewriteInstruction).not.toContain("simulado limpo");
+    }
   });
 
   // ── Edge cases ──────────────────────────────────────────────────────────────

@@ -67,7 +67,7 @@ REGRAS:
 - Numere todas as questões sequencialmente e mantenha o texto enxuto para caber na menor quantidade de páginas possível
 - Para questões de múltipla escolha, use A) B) C) D)
 - Para questões dissertativas, adicione apenas de 3 a 5 linhas em branco para a resposta (NÃO use centenas de underlines/traços)
-- NÃO adicione aulas teóricas antes das questões, NÃO invente questões extras, desafios práticos adicionais, glossário ou simulado paralelo (mesmo que a descrição da persona peça)
+- NÃO adicione aulas teóricas antes das questões, NÃO invente questões extras, desafios práticos adicionais, glossário ou simulado paralelo
 - Inclua gabarito SOMENTE se o conteúdo original já contiver gabarito`,
 
   summary: `FORMATO DE SAÍDA OBRIGATÓRIO - Formate o conteúdo adaptado como um RESUMO DIDÁTICO seguindo EXATAMENTE esta estrutura:
@@ -99,8 +99,7 @@ DESENVOLVIMENTO
 GLOSSÁRIO
 [Termos técnicos do conteúdo explicados pela persona, 1 linha cada]
 
-IMPORTANTE: Se o conteúdo original contiver gabarito ou respostas, inclua-os ao final.
-- IMPORTANTE: Se as regras da persona pedirem para gerar um "simulado limpo" no final, separe a versão adaptada da limpa escrevendo EXATAMENTE a linha "--- PAGE BREAK ---" (sem aspas) entre elas.`,
+IMPORTANTE: Se o conteúdo original contiver gabarito ou respostas, inclua-os ao final.`,
 
   exercises: `FORMATO DE SAÍDA OBRIGATÓRIO - Formate o conteúdo adaptado como uma LISTA DE EXERCÍCIOS seguindo EXATAMENTE esta estrutura:
 
@@ -126,8 +125,7 @@ NÍVEL 3 - DESAFIO
 [Exercícios avançados e abertos, numerados]
 
 Use o conteúdo fornecido como base para criar os exercícios. Adapte a linguagem ao universo da persona nos enunciados.
-IMPORTANTE: Se o conteúdo original contiver gabarito, inclua-o ao final da lista adaptada.
-- IMPORTANTE: Se as regras da persona pedirem para gerar um "simulado limpo" no final, separe a versão adaptada da limpa escrevendo EXATAMENTE a linha "--- PAGE BREAK ---" (sem aspas) entre elas.`,
+IMPORTANTE: Se o conteúdo original contiver gabarito, inclua-o ao final da lista adaptada.`,
 
   lesson_plan: `FORMATO DE SAÍDA OBRIGATÓRIO - Formate o conteúdo adaptado como um PLANO DE AULA seguindo EXATAMENTE esta estrutura:
 
@@ -163,20 +161,88 @@ Duração: ____________
    [Como verificar se os objetivos foram alcançados]
 
 5. OBSERVAÇÕES PARA O PROFESSOR
-   [Dicas de adaptação e possíveis dificuldades]
-
-- IMPORTANTE: Se as regras da persona pedirem para gerar um "simulado limpo" no final, separe a versão adaptada da limpa escrevendo EXATAMENTE a linha "--- PAGE BREAK ---" (sem aspas) entre elas.`,
+   [Dicas de adaptação e possíveis dificuldades]`,
 };
 
-const WRITING_STYLE_RULES = `\nREGRAS OBRIGATÓRIAS DE ESCRITA, TAMANHO E FORMATAÇÃO (têm prioridade sobre seções extras sugeridas pela persona):
+const SYSTEM_SCOPE_RULES = `REGRAS DE ESCOPO E ESTRUTURA (prioridade máxima):
+- Atue com a voz, o tom e as analogias da persona, mas adapte ESTRITAMENTE o conteúdo fornecido pelo usuário.
+- NÃO invente nem acrescente seções extras não solicitadas (como minidesafios, missões práticas adicionais, glossário, simulado paralelo, aula teórica antes das questões ou gabarito), salvo se o formato de saída escolhido exigir explicitamente.
+- Mantenha a extensão proporcional ao material original, sem emojis, sem sintaxe LaTeX e sem crases em números ou unidades.`;
+
+const WRITING_STYLE_RULES = `\nREGRAS OBRIGATÓRIAS DE ESCRITA, TAMANHO E FORMATAÇÃO (têm prioridade sobre qualquer instrução de estrutura da persona):
 - EXTENSÃO PROPORCIONAL E CONCISÃO: mantenha o texto enxuto e proporcional ao tamanho do material original (uma atividade curta de 3 questões deve caber em 1 página, nunca virar várias páginas).
-- SEM INVENTAR CONTEÚDO EXTRA: quando o material original for uma prova ou conjunto de questões, adapte APENAS as questões fornecidas (mesma quantidade, ordem e alternativas). NÃO crie aulas teóricas antes de cada questão, NÃO adicione desafios/missões extras, NÃO crie glossário nem simulado paralelo e NÃO inclua gabarito se o original não tiver gabarito (salvo se o formato de saída escolhido exigir explicitamente).
+- SEM INVENTAR CONTEÚDO EXTRA: adapte ESTRITAMENTE o conteúdo fornecido. Quando o original for uma prova ou conjunto de questões, mantenha exatamente a mesma quantidade, ordem e alternativas. NÃO crie aulas teóricas antes de cada questão, NÃO adicione desafios/missões extras, NÃO crie glossário nem simulado paralelo e NÃO inclua gabarito se o original não tiver gabarito (salvo se o formato de saída escolhido exigir explicitamente).
 - ABERTURA E FECHAMENTO BREVES: comece com um título principal em Markdown ("# Título da Atividade"), use no máximo 1 parágrafo curto (2 a 3 linhas) na abertura na voz da persona, destaque cada rótulo de questão em negrito ("**Questão 1.**") e feche com 1 frase curta no final.
 - NÃO use emojis, símbolos decorativos ou emoticons em nenhuma parte do texto (nem em títulos, listas ou dicas).
 - Use travessão (—) apenas quando realmente necessário (por exemplo, para abrir fala de diálogo). Prefira vírgulas, dois-pontos, parênteses ou ponto final para manter a leitura natural.
 - Escreva fórmulas e contas em texto simples legível (ex.: Velocidade Média = Distância / Tempo, 200 × 15 ÷ 100), SEM usar sintaxe LaTeX (não use $$, $, \\frac, \\text).
 - NÃO use crases (\`) em números, operações, unidades ou porcentagens (escreva 15%, km/h e 2.500 - 1.750 como texto normal).
 - Revise ortografia, acentuação, concordância e consistência dos nomes/termos antes de finalizar, garantindo um texto limpo e pronto para impressão.`;
+
+function isLegacyExtraSectionRule(ruleBody: string): boolean {
+  const text = ruleBody.trim();
+  if (/^N[AÃ]O\s+adicione/i.test(text)) return false;
+  if (/\bsimulado\b/i.test(text)) return true;
+  if (/\bgloss[aá]rio\b/i.test(text)) return true;
+  if (/\bao final\b/i.test(text)) return true;
+  return false;
+}
+
+/**
+ * Remove cláusulas legadas de `prompts.system_prompt` que forçavam a IA a gerar
+ * seções extras (minidesafio, glossário, simulado limpo), protegendo inclusive
+ * personas importadas manualmente pelo usuário.
+ */
+export function sanitizePersonaSystemPrompt(raw: string): string {
+  if (!raw || !/\b(simulado|gloss[aá]rio)\b/i.test(raw)) return raw;
+  if (/N[AÃ]O\s+adicione\s+se[cç][oõ]es\s+extras/i.test(raw)) return raw;
+
+  const firstRuleIdx = raw.search(/\(\d+\)\s+/);
+  if (firstRuleIdx === -1) return raw;
+
+  const prefix = raw.slice(0, firstRuleIdx);
+  const parts = raw.slice(firstRuleIdx).split(/(?=\(\d+\)\s+)/).filter(Boolean);
+  const kept: string[] = [];
+
+  for (const part of parts) {
+    const match = part.match(/^\(\d+\)\s+([\s\S]+)$/);
+    if (!match) {
+      kept.push(part);
+      continue;
+    }
+    const body = match[1].trim();
+    if (!isLegacyExtraSectionRule(body)) {
+      kept.push(body);
+    }
+  }
+
+  const renumbered = kept
+    .map((body, idx) => `(${idx + 1}) ${body}`)
+    .join(" ");
+
+  return `${prefix}${renumbered}`.replace(/\s{2,}/g, " ").trim();
+}
+
+/**
+ * Remove frases finais legadas de `prompts.rewrite_instruction` que pediam
+ * desafio/missão extra, glossário temático e simulado limpo.
+ */
+export function sanitizePersonaRewriteInstruction(raw: string): string {
+  if (!raw || !/\b(simulado|gloss[aá]rio)\b/i.test(raw)) return raw;
+  if (/sem adicionar novas perguntas/i.test(raw)) return raw;
+
+  return raw
+    .replace(
+      /\s*Ao final de cada se[cç][aã]o,[^.]*\.\s*Finalize com[^.]*simulado[^.]*\./gi,
+      "",
+    )
+    .replace(/\s*Ao final,\s*inclua:\s*\(a\)[\s\S]*$/i, "")
+    .replace(/\s*Ao final,\s*inclua[^.]*(?:gloss[aá]rio|simulado)[^.]*\./gi, "")
+    .replace(/\s*Ao final:\s*[^.]*(?:gloss[aá]rio|simulado)[^.]*\./gi, "")
+    .replace(/\s*Inclua\s+[^.]*(?:gloss[aá]rio|simulado)[^.]*\./gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
 
 /**
  * Constrói o payload completo para invocação da IA.
@@ -229,9 +295,22 @@ export function buildPromptPayload(
   const langInstruction =
     langKey !== "pt-BR" ? `\nResponda inteiramente em ${langLabel}.` : "";
 
+  // Sanitiza cláusulas legadas da persona (ex: personas externas importadas)
+  const cleanSystemBase = sanitizePersonaSystemPrompt(
+    persona.prompts?.system_prompt || "",
+  );
+  const cleanRewriteBase = sanitizePersonaRewriteInstruction(
+    persona.prompts?.rewrite_instruction || "",
+  );
+
+  // Regras de escopo vão também no systemPrompt (maior autoridade na LLM)
+  const systemPrompt = cleanSystemBase
+    ? `${cleanSystemBase}\n\n${SYSTEM_SCOPE_RULES}`
+    : SYSTEM_SCOPE_RULES;
+
   // Monta a instrução de reescrita com todos os blocos contextuais
   const rewriteInstruction = [
-    persona.prompts?.rewrite_instruction || "",
+    cleanRewriteBase,
     formatInstruction ? `\nFORMATO DE SAÍDA: ${formatInstruction}` : "",
     langInstruction,
     subjectAdaptation
@@ -250,7 +329,7 @@ export function buildPromptPayload(
       : settings.model || MODEL_PLACEHOLDERS[settings.provider] || "";
 
   return {
-    systemPrompt: persona.prompts?.system_prompt || "",
+    systemPrompt,
     rewriteInstruction,
     provider,
     model,
