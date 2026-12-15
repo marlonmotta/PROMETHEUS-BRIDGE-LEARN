@@ -29,7 +29,11 @@ function makeBundledPersona(id: string, name: string): Persona {
 
 const persona1 = makePersona("naruto", "Naruto Uzumaki");
 const persona2 = makePersona("goku", "Goku");
-const bundledPersona = makeBundledPersona("albert-einstein", "Albert Einstein");
+const embeddedPersona: Persona = {
+  meta: { id: "albert-einstein", display_name: "Albert Einstein", tags: [] },
+  character: { universe: "Ciência", role: "físico" },
+  _source: "embedded",
+};
 
 function renderManager(overrides = {}) {
   const props = {
@@ -131,5 +135,14 @@ describe("ManagerView", () => {
     renderManager({ personas: [persona1] });
     const btn = screen.getByRole("button", { name: /excluir todas/i });
     expect(btn).not.toBeDisabled();
+  });
+
+  it("exibe personas embutidas no catálogo sem botão de exclusão", () => {
+    renderManager({ personas: [embeddedPersona] });
+    expect(screen.getByText("Albert Einstein")).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(/excluir persona albert einstein/i),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /excluir todas/i })).toBeDisabled();
   });
 });

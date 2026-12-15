@@ -51,15 +51,15 @@ export default memo(function HistoryView({
   if (history.length === 0) {
     return (
       <section className="space-y-6">
-        <header className="pb-6 border-b border-border">
+        <header>
           <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-[-0.03em] text-txt leading-tight">
             {t("history.title")}
           </h1>
         </header>
 
-        <div className="bg-bg-2 border border-border rounded p-10 flex flex-col items-center justify-center text-center">
-          <div className="w-12 h-12 rounded-sm bg-bg-3 border border-border flex items-center justify-center text-txt-3 mb-4">
-            <Icon name="clock" size={22} />
+        <div className="py-16 px-4 flex flex-col items-center justify-center text-center">
+          <div className="w-11 h-11 rounded-full bg-bg-2 flex items-center justify-center text-txt-3 mb-4">
+            <Icon name="clock" size={20} />
           </div>
           <h2 className="text-[16px] font-semibold text-txt mb-1.5">
             {t("history.empty")}
@@ -84,7 +84,7 @@ export default memo(function HistoryView({
 
   return (
     <section className="space-y-6">
-      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-border">
+      <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-[-0.03em] text-txt leading-tight">
             {t("history.title")}
@@ -136,20 +136,20 @@ export default memo(function HistoryView({
         )}
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className="divide-y divide-border/40">
         {filtered.map(({ item, originalIndex }) => (
           <article
             key={`${item.date}-${originalIndex}`}
-            className="pbl-cv-row bg-bg-2 border border-border rounded p-4 sm:p-5 hover:border-border-strong transition-colors min-w-0"
+            className="pbl-cv-row py-5 first:pt-2 min-w-0"
           >
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 mb-3">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[15px] font-semibold text-txt">
                     {item.persona}
                   </span>
                   {item.subject && (
-                    <span className="text-[12px] text-txt-2 bg-bg-3 border border-border px-2 py-0.5 rounded-sm">
+                    <span className="text-[12px] text-txt-2 bg-bg-2 px-2 py-0.5 rounded-sm">
                       {item.subject}
                     </span>
                   )}
@@ -159,7 +159,7 @@ export default memo(function HistoryView({
                 </div>
               </div>
 
-              <div className="flex items-center gap-1.5 flex-wrap shrink-0">
+              <div className="flex items-center gap-1 flex-wrap shrink-0">
                 {onExport && (
                   <ExportMenu
                     compact
@@ -171,7 +171,7 @@ export default memo(function HistoryView({
                 <button
                   type="button"
                   onClick={() => onLoadHistory(item)}
-                  className="pbl-btn-secondary text-[12px] px-3 py-1.5 sm:py-1"
+                  className="text-[12px] font-medium text-txt-2 hover:text-txt hover:bg-bg-2 rounded-sm px-2.5 py-1.5 sm:py-1 transition-colors"
                 >
                   {t("history.load")}
                 </button>
@@ -187,15 +187,15 @@ export default memo(function HistoryView({
             </div>
 
             {item.result && (
-              <div className="bg-bg border border-border rounded-sm px-4 py-3 text-[13px] text-txt-2 leading-relaxed line-clamp-3 whitespace-pre-wrap">
+              <p className="mt-2.5 text-[13px] text-txt-2 leading-relaxed line-clamp-3 whitespace-pre-wrap">
                 {item.result}
-              </div>
+              </p>
             )}
           </article>
         ))}
 
         {filtered.length === 0 && (
-          <div className="bg-bg-2 border border-border rounded p-8 text-center text-[13px] text-txt-2">
+          <div className="py-12 text-center text-[13px] text-txt-3">
             {t("history.noResults")}
           </div>
         )}

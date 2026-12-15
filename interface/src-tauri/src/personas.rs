@@ -102,8 +102,11 @@ pub async fn load_personas(app: tauri::AppHandle) -> Result<Vec<Value>, String> 
         let mut map: std::collections::HashMap<String, Value> = crate::PERSONAS_EMBEDDED
             .iter()
             .filter_map(|(_, raw)| serde_json::from_str::<Value>(raw).ok())
-            .filter_map(|v| {
+            .filter_map(|mut v| {
                 let id = v.pointer("/meta/id")?.as_str()?.to_string();
+                if let Some(obj) = v.as_object_mut() {
+                    obj.insert("_source".to_string(), Value::String("embedded".to_string()));
+                }
                 Some((id, v))
             })
             .collect();
@@ -117,9 +120,19 @@ pub async fn load_personas(app: tauri::AppHandle) -> Result<Vec<Value>, String> 
                     // Falhas de parse são silenciadas pelo if-let, mas é melhor nem tentar.
                     if entry.path().extension().and_then(|e| e.to_str()) == Some("json") {
                         if let Ok(content) = fs::read_to_string(entry.path()) {
-                            if let Ok(v) = serde_json::from_str::<Value>(&content) {
-                                if let Some(id) = v.pointer("/meta/id").and_then(|i| i.as_str()) {
-                                    map.entry(id.to_string()).or_insert(v);
+                            if let Ok(mut v) = serde_json::from_str::<Value>(&content) {
+                                if let Some(id) = v
+                                    .pointer("/meta/id")
+                                    .and_then(|i| i.as_str())
+                                    .map(str::to_string)
+                                {
+                                    if let Some(obj) = v.as_object_mut() {
+                                        obj.insert(
+                                            "_source".to_string(),
+                                            Value::String("local".to_string()),
+                                        );
+                                    }
+                                    map.entry(id).or_insert(v);
                                 }
                             }
                         }
