@@ -5,8 +5,8 @@ all-features = false
 version = 2
 yanked = "deny"
 ignore = [
-  # Dependencias transitivas sem patch upstream disponivel em pdf-extract 0.10 / genpdf 0.2 (lopdf)
-  { id = "RUSTSEC-2026-0187", reason = "lopdf transitivo via genpdf/pdf-extract; aguardando release upstream corrigida" },
+  # lopdf 0.26 transitivo exclusivamente via genpdf 0.2, sem release corrigida (a importacao usa lopdf 0.42 via pdf-extract)
+  { id = "RUSTSEC-2026-0187", reason = "lopdf 0.26 transitivo em genpdf; apenas gera PDF, nunca le arquivos do usuario" },
   # zip 8.6.0 transitivo exclusivamente via docx-rs 0.4.22 (apenas escrita DOCX; nao usa extract(), ZipStreamReader, AES ou legacy decoders)
   { id = "RUSTSEC-2026-0367", reason = "zip 8.6.0 transitivo em docx-rs; codigo nao chama ZipArchive::extract()" },
   { id = "RUSTSEC-2026-0368", reason = "zip 8.6.0 transitivo em docx-rs; codigo nao chama ZipArchive::extract()" },
