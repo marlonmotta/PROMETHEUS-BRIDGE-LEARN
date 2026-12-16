@@ -578,4 +578,63 @@ mod tests {
         let _ = fs::remove_file(&path);
         assert_eq!(result, "Título & Tema\nValor: 10 > 5");
     }
+
+    /// Monta um PDF mínimo de uma página; `catalog_extra` é inserido no dicionário Catalog.
+    fn minimal_pdf(text: &str, catalog_extra: &str) -> Vec<u8> {
+        let stream = format!("BT /F1 24 Tf 72 700 Td ({text}) Tj ET");
+        let objects = [
+            format!("<< /Type /Catalog /Pages 2 0 R {catalog_extra} >>"),
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_string(),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R \
+             /Resources << /Font << /F1 5 0 R >> >> >>"
+                .to_string(),
+            format!(
+                "<< /Length {} >>\nstream\n{stream}\nendstream",
+                stream.len()
+            ),
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+                .to_string(),
+        ];
+
+        let mut pdf = String::from("%PDF-1.4\n");
+        let mut offsets = Vec::new();
+        for (i, object) in objects.iter().enumerate() {
+            offsets.push(pdf.len());
+            pdf.push_str(&format!("{} 0 obj\n{object}\nendobj\n", i + 1));
+        }
+        let xref = pdf.len();
+        pdf.push_str(&format!(
+            "xref\n0 {}\n0000000000 65535 f \n",
+            objects.len() + 1
+        ));
+        for offset in offsets {
+            pdf.push_str(&format!("{offset:010} 00000 n \n"));
+        }
+        pdf.push_str(&format!(
+            "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+            objects.len() + 1
+        ));
+        pdf.into_bytes()
+    }
+
+    #[test]
+    fn importa_pdf_extrai_texto() {
+        let path = env::temp_dir().join("pbl_test_import.pdf");
+        fs::write(&path, minimal_pdf("Prova de Matematica", "")).unwrap();
+        let result = import_file_sync(path.to_str().unwrap());
+        let _ = fs::remove_file(&path);
+        assert_eq!(result.unwrap(), "Prova de Matematica");
+    }
+
+    /// GHSA-6fj4-rcr3-r7rr: objetos muito aninhados estouravam a pilha e derrubavam o app.
+    /// O resultado pode ser erro ou texto; o processo só não pode abortar.
+    #[test]
+    fn pdf_com_objetos_muito_aninhados_nao_derruba_o_processo() {
+        let depth = 100_000;
+        let nested = format!("/Nested {}{}", "[".repeat(depth), "]".repeat(depth));
+        let path = env::temp_dir().join("pbl_test_import_nested.pdf");
+        fs::write(&path, minimal_pdf("Aninhado", &nested)).unwrap();
+        let _ = import_file_sync(path.to_str().unwrap());
+        let _ = fs::remove_file(&path);
+    }
 }

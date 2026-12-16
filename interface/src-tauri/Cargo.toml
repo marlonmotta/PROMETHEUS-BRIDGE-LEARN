@@ -28,7 +28,7 @@ tauri-plugin-store = "2"
 tauri-plugin-dialog = "2.6.0"
 tauri-plugin-log = "2"
 log = "0.4"
-pdf-extract = "0.10"
+pdf-extract = "0.12.1"
 zip = "9"
 base64 = "0.22"
 keyring = { version = "3", features = ["sync-secret-service", "apple-native", "windows-native"] }
