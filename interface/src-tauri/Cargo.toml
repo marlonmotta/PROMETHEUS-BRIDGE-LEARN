@@ -30,7 +30,7 @@ tauri-plugin-log = "2"
 log = "0.4"
 pdf-extract = "0.12.1"
 zip = "9"
-base64 = "0.22"
+base64 = "0.23"
 keyring = { version = "3", features = ["sync-secret-service", "apple-native", "windows-native"] }
 
 [dev-dependencies]
