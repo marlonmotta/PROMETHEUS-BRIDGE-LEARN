@@ -34,23 +34,23 @@ describe("Sidebar", () => {
 
   it("renderiza os 5 items de navegação", () => {
     renderSidebar();
-    expect(screen.getByText("Home")).toBeInTheDocument();
-    expect(screen.getByText("Personas")).toBeInTheDocument();
-    expect(screen.getByText("Histórico")).toBeInTheDocument();
-    expect(screen.getByText("Gerenciador")).toBeInTheDocument();
-    expect(screen.getByText("Configurações")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Início" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Adaptar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Histórico" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Biblioteca" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Configurações" })).toBeInTheDocument();
   });
 
   it("marca o item ativo com aria-current='page'", () => {
     renderSidebar({ view: "personas" });
-    const personasBtn = screen.getByText("Personas").closest("button");
-    expect(personasBtn).toHaveAttribute("aria-current", "page");
+    const adaptBtn = screen.getByRole("button", { name: "Adaptar" });
+    expect(adaptBtn).toHaveAttribute("aria-current", "page");
   });
 
   it("chama setView ao clicar num item", () => {
     const setView = vi.fn();
     renderSidebar({ setView });
-    fireEvent.click(screen.getByText("Personas"));
+    fireEvent.click(screen.getByText("Adaptar"));
     expect(setView).toHaveBeenCalledWith("personas");
   });
 

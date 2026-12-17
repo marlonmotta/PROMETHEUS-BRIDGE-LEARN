@@ -2,39 +2,66 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, develop]
   pull_request:
-    branches: [main, dev]
+    branches: [main, develop]
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 env:
-  NODE_VERSION: "20"
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
 
 jobs:
   # ─────────────────────────────────────────────────────────────
-  # Job 1: Frontend Quality (lint + typecheck + tests + coverage)
+  # Job 1: Frontend Quality (secrets + audit + lint + typecheck + tests + builds)
   # ─────────────────────────────────────────────────────────────
   frontend:
-    name: Frontend (web + shared)
+    name: Frontend (web + shared + interface)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
+      contents: read
       pull-requests: write
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .nvmrc
           cache: "npm"
 
       - name: Install dependencies
         run: npm ci
+
+      # Binario oficial com verificacao SHA-256: funciona igual no GitHub e em runners locais (act)
+      - name: Detect secrets
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          cd "${RUNNER_TEMP}"
+          curl -sSfLO "${base}/${archive}"
+          curl -sSfL "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt" | grep " ${archive}$" | sha256sum -c -
+          tar -xzf "${archive}" gitleaks
+          ./gitleaks git --redact --no-banner --config "${GITHUB_WORKSPACE}/.gitleaks.toml" "${GITHUB_WORKSPACE}"
+
+      - name: Audit production npm dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Validate personas catalog
+        run: npm run validate:personas
 
       # ── Lint ───────────────────────────────────────────────
       - name: Lint (web)
@@ -43,7 +70,13 @@ jobs:
       - name: Lint (interface)
         run: npm run lint -w interface
 
+      - name: Lint (shared)
+        run: npm run lint:shared
+
       # ── TypeScript ─────────────────────────────────────────
+      - name: TypeCheck (shared)
+        run: npm run typecheck:shared
+
       - name: TypeCheck (web)
         run: npx tsc -b --noEmit
         working-directory: web
@@ -56,8 +89,8 @@ jobs:
       - name: Tests + Coverage (web)
         run: npm run test:coverage -w web
 
-      - name: Tests (interface)
-        run: npm test -w interface
+      - name: Tests + Coverage (interface)
+        run: npm run test:coverage -w interface
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v4
@@ -73,18 +106,20 @@ jobs:
         with:
           working-directory: web
 
-      # ── Build ──────────────────────────────────────────────
+      # ── Builds ─────────────────────────────────────────────
       - name: Build (web)
         run: npm run build -w web
 
+      - name: Build (interface)
+        run: npm run build -w interface
+
   # ─────────────────────────────────────────────────────────────
-  # Job 2: Rust / Tauri Backend (clippy + check)
-  # Não faz bundle completo do Tauri (levaria ~20min),
-  # apenas valida o Rust. O bundle ocorre em releases.
+  # Job 2: Rust / Tauri Backend (fmt + clippy --all-targets --locked + tests)
   # ─────────────────────────────────────────────────────────────
   rust:
     name: Rust (Tauri backend)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - name: Checkout
@@ -93,13 +128,13 @@ jobs:
       - name: Setup Node.js (needed for Tauri build scripts)
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .nvmrc
           cache: "npm"
 
-      - name: Install Rust toolchain (stable)
-        uses: dtolnay/rust-toolchain@stable
+      - name: Setup Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          components: clippy, rustfmt
+          cache: false
 
       - name: Cache Cargo registry + build
         uses: actions/cache@v4
@@ -108,33 +143,174 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             interface/src-tauri/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('interface/src-tauri/Cargo.lock') }}
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'interface/src-tauri/Cargo.lock') }}
           restore-keys: |
             cargo-${{ runner.os }}-
 
       - name: Install system deps (Tauri Linux)
+        timeout-minutes: 12
+        run: >-
+          bash .github/scripts/apt-install.sh
+          libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
+          librsvg2-dev libdbus-1-dev libsecret-1-dev patchelf
+
+      - name: Install npm deps and build desktop frontend
         run: |
-          sudo apt-get update -y
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libgtk-3-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            libdbus-1-dev \
-            libsecret-1-dev \
-            patchelf
-
-      - name: Install npm deps (needed for tauri-build)
-        run: npm ci
-
-      - name: Cargo check
-        run: cargo check --manifest-path interface/src-tauri/Cargo.toml
-
-      - name: Clippy (fail on warnings)
-        run: cargo clippy --manifest-path interface/src-tauri/Cargo.toml -- -D warnings
+          npm ci
+          npm run build -w interface
 
       - name: rustfmt check
         run: cargo fmt --manifest-path interface/src-tauri/Cargo.toml -- --check
 
+      - name: Clippy (fail on warnings)
+        run: cargo clippy --manifest-path interface/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+
       - name: Rust tests
-        run: cargo test --manifest-path interface/src-tauri/Cargo.toml
+        run: cargo test --manifest-path interface/src-tauri/Cargo.toml --locked
+
+  # ─────────────────────────────────────────────────────────────
+  # Job 3: Rust Dependency Audit (advisories, bans, licenses, sources)
+  # ─────────────────────────────────────────────────────────────
+  rust-audit:
+    name: Rust dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run cargo-deny
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: interface/src-tauri/Cargo.toml
+          command: check advisories bans licenses sources
+
+  # ─────────────────────────────────────────────────────────────
+  # Job 4: Desktop Smoke Build (compila binario Tauri sem gerar instaladores)
+  # PRs rodam apenas em Linux; push para develop/main valida Linux + Windows.
+  # ─────────────────────────────────────────────────────────────
+  desktop:
+    name: Desktop build (${{ matrix.os }})
+    needs: [frontend]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install system deps (Tauri Linux)
+        if: runner.os == 'Linux'
+        timeout-minutes: 12
+        run: >-
+          bash .github/scripts/apt-install.sh
+          libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
+          librsvg2-dev libdbus-1-dev libsecret-1-dev patchelf
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+
+      - name: Setup Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache: false
+
+      - name: Cache Cargo registry + build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            interface/src-tauri/target
+          key: cargo-desktop-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'interface/src-tauri/Cargo.lock') }}
+          restore-keys: |
+            cargo-desktop-${{ runner.os }}-
+
+      - name: Install npm dependencies and build desktop frontend
+        run: |
+          npm ci
+          npm run build -w interface
+
+      # Compila o binario release do Tauri com frontend embutido (evita bug npm #4828 de optional deps no @tauri-apps/cli)
+      - name: Build desktop application (release binary)
+        run: cargo build --manifest-path interface/src-tauri/Cargo.toml --release --locked
+
+  # ─────────────────────────────────────────────────────────────
+  # Job 5: End-to-End Tests (Playwright Chromium contra vite preview)
+  # ─────────────────────────────────────────────────────────────
+  e2e:
+    name: E2E (web Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx --workspace=web playwright install --with-deps chromium
+
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx --workspace=web playwright install-deps chromium
+
+      - name: Build web application
+        run: npm run build -w web
+
+      - name: Start preview server and run E2E tests
+        env:
+          PLAYWRIGHT_BASE_URL: http://127.0.0.1:4173
+        run: |
+          npx --workspace=web vite preview --host 127.0.0.1 --port 4173 &
+          WEB_PID=$!
+          trap 'kill $WEB_PID 2>/dev/null || true' EXIT
+
+          READY=0
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:4173/ || true)
+            if [ "$code" = "200" ]; then
+              READY=1
+              break
+            fi
+            sleep 1
+          done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "Preview server failed to start in time"
+            exit 1
+          fi
+
+          npm run test:e2e
+
+      - name: Upload Playwright report on failure
+        uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && failure() }}
+        with:
+          name: playwright-report
+          path: web/playwright-report/
+          retention-days: 14

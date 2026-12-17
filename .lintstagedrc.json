@@ -1,0 +1,7 @@
+{
+  "packages/shared/src/**/*.{ts,tsx}": ["npx eslint -c web/eslint.config.js --fix"],
+  "web/src/**/*.{ts,tsx}": ["npx eslint -c web/eslint.config.js --fix"],
+  "interface/src/**/*.{ts,tsx}": ["npx eslint -c interface/eslint.config.js --fix"],
+  "personas/**/*.json": ["node scripts/validate-personas.mjs"],
+  "interface/src-tauri/src/**/*.rs": ["node scripts/lint-staged-rust.mjs"]
+}

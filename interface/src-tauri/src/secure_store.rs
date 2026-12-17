@@ -160,3 +160,146 @@ pub fn delete_api_key(app: tauri::AppHandle) -> Result<(), String> {
 
     Ok(())
 }
+
+// ─── Testes unitários ───────────────────────────────────────────────────────
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Prefixo único para isolar testes do keychain real de produção.
+    const TEST_SERVICE: &str = "pbl-test-suite";
+    const TEST_ACCOUNT: &str = "test_api_key";
+
+    fn test_entry() -> keyring::Entry {
+        keyring::Entry::new(TEST_SERVICE, TEST_ACCOUNT).unwrap()
+    }
+
+    fn test_keyring_set(value: &str) -> Result<(), String> {
+        test_entry()
+            .set_password(value)
+            .map_err(|e| format!("Erro ao salvar no keychain de teste: {e}"))
+    }
+
+    fn test_keyring_get() -> Result<String, String> {
+        match test_entry().get_password() {
+            Ok(pw) => Ok(pw),
+            Err(keyring::Error::NoEntry) => Ok(String::new()),
+            Err(e) => Err(format!("Erro ao ler keychain de teste: {e}")),
+        }
+    }
+
+    fn test_keyring_delete() -> Result<(), String> {
+        match test_entry().delete_credential() {
+            Ok(()) => Ok(()),
+            Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(format!("Erro ao remover do keychain de teste: {e}")),
+        }
+    }
+
+    // ── Constantes ──────────────────────────────────────────────────────────
+
+    #[test]
+    #[ignore]
+    fn constantes_do_keychain_sao_corretas() {
+        assert_eq!(KEYCHAIN_SERVICE, "pbl-prometheus-bridge-learn");
+        assert_eq!(KEYCHAIN_ACCOUNT, "api_key");
+    }
+
+    #[test]
+    #[ignore]
+    fn constantes_do_legacy_store_sao_corretas() {
+        assert_eq!(LEGACY_STORE_FILE, "pbl-secure.json");
+        assert_eq!(LEGACY_API_KEY_FIELD, "api_key");
+    }
+
+    // ── Keychain: set + get ida e volta ────────────────────────────────────
+
+    #[test]
+    #[ignore]
+    fn keyring_set_e_get_preservam_valor() {
+        let _ = test_keyring_delete();
+        let original = "sk-ant-api03-example-key-12345";
+        assert!(test_keyring_set(original).is_ok());
+        let recovered = test_keyring_get().unwrap();
+        assert_eq!(recovered, original);
+        let _ = test_keyring_delete();
+    }
+
+    #[test]
+    #[ignore]
+    fn keyring_set_sobrescreve_valor_existente() {
+        let _ = test_keyring_delete();
+        assert!(test_keyring_set("primeiro-valor").is_ok());
+        assert!(test_keyring_set("segundo-valor").is_ok());
+        assert_eq!(test_keyring_get().unwrap(), "segundo-valor");
+        let _ = test_keyring_delete();
+    }
+
+    #[test]
+    #[ignore]
+    fn keyring_get_retorna_vazio_quando_sem_entry() {
+        let _ = test_keyring_delete();
+        let result = test_keyring_get().unwrap();
+        assert_eq!(result, "");
+    }
+
+    #[test]
+    #[ignore]
+    fn keyring_delete_remove_valor_existente() {
+        let _ = test_keyring_delete();
+        assert!(test_keyring_set("valor-para-deletar").is_ok());
+        assert!(test_keyring_delete().is_ok());
+        assert_eq!(test_keyring_get().unwrap(), "");
+    }
+
+    #[test]
+    #[ignore]
+    fn keyring_delete_nao_falha_quando_nao_existe() {
+        let _ = test_keyring_delete();
+        assert!(test_keyring_delete().is_ok());
+        assert_eq!(test_keyring_get().unwrap(), "");
+    }
+
+    // ── Keychain: valores especiais ────────────────────────────────────────
+
+    #[test]
+    #[ignore]
+    fn keyring_set_com_valor_vazio_nao_quebra() {
+        let _ = test_keyring_delete();
+        assert!(test_keyring_set("").is_ok());
+        let result = test_keyring_get().unwrap();
+        assert_eq!(result, "");
+        let _ = test_keyring_delete();
+    }
+
+    #[test]
+    #[ignore]
+    fn keyring_set_com_caracteres_especiais() {
+        let _ = test_keyring_delete();
+        let especial = "chave-com-áéíóú-!@#$%&*()-_=+[]{}|;:',.<>?/~`";
+        assert!(test_keyring_set(especial).is_ok());
+        assert_eq!(test_keyring_get().unwrap(), especial);
+        let _ = test_keyring_delete();
+    }
+
+    #[test]
+    #[ignore]
+    fn keyring_set_com_valor_muito_longo() {
+        let _ = test_keyring_delete();
+        let longo = "a".repeat(512);
+        assert!(test_keyring_set(&longo).is_ok());
+        assert_eq!(test_keyring_get().unwrap(), longo);
+        let _ = test_keyring_delete();
+    }
+
+    // ── Constantes de produção não vazam para testes ───────────────────────
+
+    #[test]
+    #[ignore]
+    fn service_de_teste_nao_contamina_producao() {
+        // Garante que o serviço de teste é diferente do de produção
+        assert_ne!(TEST_SERVICE, KEYCHAIN_SERVICE);
+        assert_ne!(TEST_ACCOUNT, KEYCHAIN_ACCOUNT);
+    }
+}

@@ -23,10 +23,18 @@
  * - `useImportFile` - importar documentos e imagens (OCR)
  */
 
-import { useReducer, useEffect, useCallback, useRef } from "react";
+import { useReducer, useEffect, useCallback, useMemo, useRef, useState } from "react";
 import { invoke } from "./lib/tauri";
-import { SUBJECTS, type Persona, type Settings, type HistoryItem } from "@pbl/shared/constants";
-import { appReducer, createInitialState, persistState } from "@pbl/shared/appReducer";
+import { SUBJECTS, applyTheme, type Persona, type Settings, type HistoryItem, type View } from "@pbl/shared/constants";
+import type { ConnectionTestResult, ProviderModel } from "@pbl/shared/models";
+import { wrapExamContentWithHeader } from "@pbl/shared/examTemplate";
+import {
+  appReducer,
+  createInitialState,
+  persistSettings,
+  persistHistory,
+  persistFavorites,
+} from "@pbl/shared/appReducer";
 import { useGenerate } from "./hooks/useGenerate";
 import { useExport } from "./hooks/useExport";
 import { useImportFile } from "./hooks/useImportFile";
@@ -37,15 +45,17 @@ import HistoryView from "@pbl/shared/components/views/HistoryView";
 import ManagerView from "./components/DesktopManagerWrapper";
 import SettingsView from "@pbl/shared/components/views/SettingsView";
 import UpdateChecker from "./components/UpdateChecker";
-import ToastContainer from "@pbl/shared/components/Toast";
+import ToastContainer, { toast } from "@pbl/shared/components/Toast";
+import { I18nProvider, t as tStandalone } from "@pbl/shared/i18n";
 
 export default function App() {
   const [state, dispatch] = useReducer(appReducer, undefined, createInitialState);
+  const [loadingPersonas, setLoadingPersonas] = useState(true);
 
   const hasCheckedOnlineRef = useRef(false);
 
   // ── Hooks de lógica de negócio ──
-  const { handleGenerate } = useGenerate({
+  const { handleGenerate, handleCancelGenerate } = useGenerate({
     selectedPersona: state.selectedPersona,
     content: state.content,
     subject: state.subject,
@@ -61,11 +71,28 @@ export default function App() {
     dispatch,
   });
 
-  // ── Persistência de estado (settings, history, favorites) ──
+  // ── Persistência granular (evita reserializar history inteiro ao favoritar) ──
   const { settings, history, favorites } = state;
   useEffect(() => {
-    persistState({ settings, history, favorites });
-  }, [settings, history, favorites]);
+    persistSettings(settings);
+  }, [settings]);
+  useEffect(() => {
+    persistHistory(history);
+  }, [history]);
+  useEffect(() => {
+    persistFavorites(favorites);
+  }, [favorites]);
+
+  // ── Aplicação do tema visual (escuro / claro / sistema) ──
+  useEffect(() => {
+    const theme = settings.theme ?? "dark";
+    applyTheme(theme);
+    if (theme !== "system" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    const onChange = () => applyTheme("system");
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [settings.theme]);
 
   // ── Inicialização ──
   useEffect(() => {
@@ -83,13 +110,8 @@ export default function App() {
           }
         }
       })
-      .catch((e) => console.error("[PBL] Falha ao carregar personas:", e));
-
-    invoke<boolean>("check_ollama")
-      .then((v) => {
-        if (typeof v === "boolean") dispatch({ type: "SET_OLLAMA_ONLINE", online: v });
-      })
-      .catch(() => dispatch({ type: "SET_OLLAMA_ONLINE", online: false }));
+      .catch((e) => console.error("[PBL] Falha ao carregar personas:", e))
+      .finally(() => setLoadingPersonas(false));
 
     invoke<string>("get_api_key")
       .then((key) => {
@@ -97,6 +119,15 @@ export default function App() {
       })
       .catch((e) => console.error("[PBL] Falha ao carregar API key:", e));
   }, []);
+
+  // ── Verificação de saúde do Ollama (re-executa quando ollamaUrl muda) ──
+  useEffect(() => {
+    invoke<boolean>("check_ollama", { ollamaUrl: settings.ollamaUrl || undefined })
+      .then((v) => {
+        if (typeof v === "boolean") dispatch({ type: "SET_OLLAMA_ONLINE", online: v });
+      })
+      .catch(() => dispatch({ type: "SET_OLLAMA_ONLINE", online: false }));
+  }, [settings.ollamaUrl]);
 
   // ── Atualização online de personas (uma vez) ──
   useEffect(() => {
@@ -122,7 +153,7 @@ export default function App() {
       );
     }
     if (s.mode === "offline") {
-      invoke<boolean>("check_ollama")
+      invoke<boolean>("check_ollama", { ollamaUrl: s.ollamaUrl || undefined })
         .then((v) => dispatch({ type: "SET_OLLAMA_ONLINE", online: !!v }))
         .catch((e) => console.error("[PBL] Falha ao checar Ollama:", e));
     }
@@ -132,42 +163,150 @@ export default function App() {
     const now = new Date();
     const item: HistoryItem = {
       persona: state.selectedPersona?.meta?.display_name || "",
+      personaId: state.selectedPersona?.meta?.id,
       subject: SUBJECTS[state.subject] || state.subject,
+      subjectKey: state.subject,
       content: state.content,
       result: state.result,
       date:
-        now.toLocaleDateString("pt-BR") +
-        " às " +
-        now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
+        now.toLocaleString(settings.interfaceLanguage || "pt-BR", {
+          day: "2-digit", month: "2-digit", year: "numeric",
+          hour: "2-digit", minute: "2-digit",
+        }),
     };
     dispatch({ type: "ADD_HISTORY", item });
-  }, [state.selectedPersona, state.subject, state.content, state.result]);
+  }, [state.selectedPersona, state.subject, state.content, state.result, settings.interfaceLanguage]);
+
+  // ── Callbacks estáveis (impedem re-render em cascata no Sidebar e PersonaSelectorPanel) ──
+  const handleListModels = useCallback(
+    (provider: string, apiKey: string, ollamaUrl?: string) =>
+      invoke<ProviderModel[]>("list_models", {
+        provider,
+        apiKey,
+        ollamaUrl: ollamaUrl || undefined,
+      }),
+    [],
+  );
+
+  const handleTestConnection = useCallback(
+    (params: {
+      mode: "offline" | "online";
+      provider: string;
+      apiKey: string;
+      model: string;
+      ollamaUrl?: string;
+    }) =>
+      invoke<ConnectionTestResult>("test_ai_connection", {
+        mode: params.mode,
+        provider: params.provider,
+        apiKey: params.apiKey,
+        model: params.model,
+        ollamaUrl: params.ollamaUrl || undefined,
+      }),
+    [],
+  );
+
+  const handleSetView = useCallback((v: View) => dispatch({ type: "SET_VIEW", view: v }), []);
+  const handleNewAdaptation = useCallback(() => dispatch({ type: "SET_VIEW", view: "personas" }), []);
+  const handleSelectPersona = useCallback((p: Persona) => dispatch({ type: "SET_SELECTED_PERSONA", persona: p }), []);
+  const handleToggleFavorite = useCallback((id: string) => dispatch({ type: "TOGGLE_FAVORITE", id }), []);
+  const handleContentChange = useCallback((c: string) => dispatch({ type: "SET_CONTENT", content: c }), []);
+  const handleSubjectChange = useCallback((s: string) => dispatch({ type: "SET_SUBJECT", subject: s }), []);
+  const handleDifficultyChange = useCallback((d: string) => dispatch({ type: "SET_DIFFICULTY", difficulty: d }), []);
+  const handlePatchSettings = useCallback((partial: Partial<Settings>) => dispatch({ type: "PATCH_SETTINGS", partial }), []);
+  const handleLoadHistory = useCallback(
+    (item: HistoryItem) => {
+      const matchedPersona = state.personas.find(
+        (p) =>
+          (item.personaId && p.meta?.id === item.personaId) ||
+          p.meta?.display_name === item.persona,
+      );
+      if (matchedPersona) {
+        dispatch({ type: "SET_SELECTED_PERSONA", persona: matchedPersona });
+      }
+      const matchedSubject =
+        item.subjectKey ||
+        Object.entries(SUBJECTS).find(([, label]) => label === item.subject)?.[0] ||
+        "";
+      if (matchedSubject) {
+        dispatch({ type: "SET_SUBJECT", subject: matchedSubject });
+      }
+      dispatch({ type: "SET_CONTENT", content: item.content });
+      dispatch({ type: "SET_RESULT", result: item.result });
+      dispatch({ type: "SET_VIEW", view: "personas" });
+    },
+    [state.personas],
+  );
+  const handleDeleteHistory = useCallback(
+    (i: number) => {
+      const snapshot = state.history;
+      dispatch({ type: "DELETE_HISTORY", index: i });
+      const locale = settings.interfaceLanguage || "pt-BR";
+      toast(tStandalone("history.deletedToast", locale), "info", {
+        label: tStandalone("history.undo", locale),
+        onClick: () => dispatch({ type: "SET_HISTORY", history: snapshot }),
+      });
+    },
+    [state.history, settings.interfaceLanguage],
+  );
+  const handleClearHistory = useCallback(() => dispatch({ type: "CLEAR_HISTORY" }), []);
+  const handleDashboardExport = useCallback(
+    (format: string) => {
+      const forceHeader = format === "pdf" || state.settings.outputFormat === "exam";
+      const content = forceHeader
+        ? wrapExamContentWithHeader(state.result)
+        : state.result;
+      handleExport(content, format);
+    },
+    [state.result, state.settings.outputFormat, handleExport],
+  );
+  const resultSaved = useMemo(
+    () => !!state.result && state.history.some((h) => h.result === state.result),
+    [state.result, state.history],
+  );
 
   return (
-    <>
+    <I18nProvider locale={state.settings.interfaceLanguage}>
+      <a href="#main-content" className="pbl-skip-link">
+        {tStandalone("a11y.skipToContent", state.settings.interfaceLanguage)}
+      </a>
       <UpdateChecker />
       <ToastContainer />
       <Sidebar
         view={state.view}
-        setView={(v) => dispatch({ type: "SET_VIEW", view: v })}
+        setView={handleSetView}
         ollamaOnline={state.ollamaOnline}
+        aiMode={state.settings.mode}
       />
       <main
-        className={`flex-1 p-5 lg:p-10 bg-bg ${state.view === "personas" ? "xl:overflow-hidden overflow-y-auto" : "overflow-y-auto"}`}
+        id="main-content"
+        tabIndex={-1}
+        className={`flex-1 min-w-0 h-full pt-[72px] md:pt-7 px-4 sm:px-6 lg:px-8 pb-6 bg-bg outline-none ${
+          state.view === "manager"
+            ? "flex flex-col overflow-hidden"
+            : state.view === "personas"
+              ? "overflow-x-hidden overflow-y-auto lg:overflow-y-hidden"
+              : "overflow-x-hidden overflow-y-auto"
+        }`}
       >
-        <div className={state.view === "personas" ? "" : "max-w-[900px]"}>
+        <div
+          className={
+            state.view === "personas"
+              ? "lg:h-full max-w-[1680px] mx-auto w-full"
+              : state.view === "manager"
+                ? "flex-1 min-h-0 flex flex-col max-w-[980px] mx-auto w-full"
+                : "max-w-[980px] mx-auto w-full"
+          }
+        >
           {state.view === "home" && (
             <HomeView
               personaCount={state.personas.length}
               history={state.history}
               settings={state.settings}
-              onNewAdaptation={() => dispatch({ type: "SET_VIEW", view: "personas" })}
-              onLoadHistory={(item) => {
-                dispatch({ type: "SET_CONTENT", content: item.content });
-                dispatch({ type: "SET_RESULT", result: item.result });
-                dispatch({ type: "SET_VIEW", view: "personas" });
-              }}
-              onDeleteHistory={(i) => dispatch({ type: "DELETE_HISTORY", index: i })}
+              onNewAdaptation={handleNewAdaptation}
+              onLoadHistory={handleLoadHistory}
+              onDeleteHistory={handleDeleteHistory}
+              onNavigate={handleSetView}
             />
           )}
           {state.view === "personas" && (
@@ -182,30 +321,29 @@ export default function App() {
               generating={state.generating}
               settings={state.settings}
               avatarBase="/avatars"
-              onSelectPersona={(p) => dispatch({ type: "SET_SELECTED_PERSONA", persona: p })}
-              onToggleFavorite={(id) => dispatch({ type: "TOGGLE_FAVORITE", id })}
-              onContentChange={(c) => dispatch({ type: "SET_CONTENT", content: c })}
-              onSubjectChange={(s) => dispatch({ type: "SET_SUBJECT", subject: s })}
-              onDifficultyChange={(d) => dispatch({ type: "SET_DIFFICULTY", difficulty: d })}
-              onSettingsChange={(partial) => dispatch({ type: "PATCH_SETTINGS", partial })}
+              loadingPersonas={loadingPersonas}
+              onSelectPersona={handleSelectPersona}
+              onToggleFavorite={handleToggleFavorite}
+              onContentChange={handleContentChange}
+              onSubjectChange={handleSubjectChange}
+              onDifficultyChange={handleDifficultyChange}
+              onSettingsChange={handlePatchSettings}
               onGenerate={handleGenerate}
+              onCancelGenerate={handleCancelGenerate}
               onSaveHistory={handleSaveHistory}
-              resultSaved={!!state.result && state.history.some((h) => h.result === state.result)}
-              onExport={(format) => handleExport(state.result, format)}
+              resultSaved={resultSaved}
+              onExport={handleDashboardExport}
               onImportFile={handleImportFile}
             />
           )}
           {state.view === "history" && (
             <HistoryView
               history={state.history}
-              onLoadHistory={(item) => {
-                dispatch({ type: "SET_CONTENT", content: item.content });
-                dispatch({ type: "SET_RESULT", result: item.result });
-                dispatch({ type: "SET_VIEW", view: "personas" });
-              }}
-              onDeleteHistory={(i) => dispatch({ type: "DELETE_HISTORY", index: i })}
-              onClearHistory={() => dispatch({ type: "CLEAR_HISTORY" })}
+              onLoadHistory={handleLoadHistory}
+              onDeleteHistory={handleDeleteHistory}
+              onClearHistory={handleClearHistory}
               onExport={handleExport}
+              onNewAdaptation={handleNewAdaptation}
             />
           )}
           {state.view === "manager" && (
@@ -235,6 +373,8 @@ export default function App() {
               onDeleteHistory={(i) => dispatch({ type: "DELETE_HISTORY", index: i })}
               onClearHistory={() => dispatch({ type: "CLEAR_HISTORY" })}
               onDeleteApiKey={() => invoke("delete_api_key").catch((e) => console.error("[PBL] Falha ao limpar API key:", e))}
+              onListModels={handleListModels}
+              onTestConnection={handleTestConnection}
               onDownloadLogs={() => {
                 invoke<string>("export_app_logs").then(content => {
                   const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
@@ -248,7 +388,7 @@ export default function App() {
                   URL.revokeObjectURL(url);
                 }).catch(e => {
                   console.error("[PBL] Falha ao extrair log de erro:", e);
-                  alert("Não foi possível gerar ou baixar o log. Detalhes:\n" + e);
+                  toast(`Não foi possível gerar ou baixar o log: ${e}`, "error");
                 });
               }}
               /* TODO: Ativar este botão após configurar o Worker da Cloudflare
@@ -285,6 +425,6 @@ export default function App() {
           )}
         </div>
       </main>
-    </>
+    </I18nProvider>
   );
 }

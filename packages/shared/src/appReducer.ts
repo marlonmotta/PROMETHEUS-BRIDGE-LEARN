@@ -39,8 +39,7 @@
  * - O singleton garante que o storage correto está disponível sem prop drilling
  */
 
-import type { Persona, Settings, HistoryItem, View } from "./constants";
-import { DEFAULT_SETTINGS, MAX_HISTORY_SIZE } from "./constants";
+import { DEFAULT_SETTINGS, MAX_HISTORY_SIZE, type Persona, type Settings, type HistoryItem, type View } from "./constants";
 import { getStorage } from "./storage";
 
 // ─── State ──────────────────────────────────────────────────────────────────
@@ -71,7 +70,17 @@ export function createInitialState(): AppState {
 
   try {
     const raw = storage.get("pbl_history");
-    if (raw) history = JSON.parse(raw);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        history = parsed.filter(
+          (item): item is HistoryItem =>
+            !!item && typeof item === "object" && typeof (item as HistoryItem).persona === "string",
+        );
+      } else {
+        throw new Error("invalid history shape");
+      }
+    }
   } catch {
     console.warn("[PBL] Histórico corrompido - resetando para vazio");
     storage.remove("pbl_history");
@@ -79,7 +88,14 @@ export function createInitialState(): AppState {
 
   try {
     const raw = storage.get("pbl_favorites");
-    if (raw) favorites = new Set(JSON.parse(raw));
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        favorites = new Set(parsed.filter((id): id is string => typeof id === "string"));
+      } else {
+        throw new Error("invalid favorites shape");
+      }
+    }
   } catch {
     console.warn("[PBL] Favoritos corrompidos - resetando para vazio");
     storage.remove("pbl_favorites");
@@ -87,7 +103,14 @@ export function createInitialState(): AppState {
 
   try {
     const raw = storage.get("pbl_settings");
-    if (raw) settings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw), apiKey: "" };
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        settings = { ...DEFAULT_SETTINGS, ...(parsed as Partial<Settings>), apiKey: "" };
+      } else {
+        throw new Error("invalid settings shape");
+      }
+    }
   } catch {
     console.warn("[PBL] Configurações corrompidas - resetando para padrão");
     storage.remove("pbl_settings");
@@ -240,6 +263,37 @@ export function appReducer(state: AppState, action: AppAction): AppState {
 
 // ─── Persistência (chamada via useEffect nos orchestrators) ─────────────────
 
+/** Persiste apenas settings (sem apiKey) no storage */
+export function persistSettings(settings: Settings): void {
+  const storage = getStorage();
+  try {
+    const { apiKey: _, ...withoutKey } = settings;
+    storage.set("pbl_settings", JSON.stringify(withoutKey));
+  } catch (e) {
+    console.error("[PBL] Falha ao persistir settings:", e);
+  }
+}
+
+/** Persiste apenas history no storage */
+export function persistHistory(history: HistoryItem[]): void {
+  const storage = getStorage();
+  try {
+    storage.set("pbl_history", JSON.stringify(history));
+  } catch (e) {
+    console.error("[PBL] Falha ao persistir history:", e);
+  }
+}
+
+/** Persiste apenas favorites no storage */
+export function persistFavorites(favorites: Set<string>): void {
+  const storage = getStorage();
+  try {
+    storage.set("pbl_favorites", JSON.stringify([...favorites]));
+  } catch (e) {
+    console.error("[PBL] Falha ao persistir favorites:", e);
+  }
+}
+
 /**
  * Persiste settings, history e favorites no storage configurado.
  *
@@ -247,21 +301,7 @@ export function appReducer(state: AppState, action: AppAction): AppState {
  * Isso mantém o reducer puro e compatível com StrictMode.
  */
 export function persistState(state: Pick<AppState, 'settings' | 'history' | 'favorites'>): void {
-  const storage = getStorage();
-  try {
-    const { apiKey: _, ...withoutKey } = state.settings;
-    storage.set("pbl_settings", JSON.stringify(withoutKey));
-  } catch (e) {
-    console.error("[PBL] Falha ao persistir settings:", e);
-  }
-  try {
-    storage.set("pbl_history", JSON.stringify(state.history));
-  } catch (e) {
-    console.error("[PBL] Falha ao persistir history:", e);
-  }
-  try {
-    storage.set("pbl_favorites", JSON.stringify([...state.favorites]));
-  } catch (e) {
-    console.error("[PBL] Falha ao persistir favorites:", e);
-  }
+  persistSettings(state.settings);
+  persistHistory(state.history);
+  persistFavorites(state.favorites);
 }

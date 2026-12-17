@@ -74,6 +74,8 @@ lerna-debug.log*
 coverage/
 *.lcov
 .nyc_output/
+playwright-report/
+test-results/
 
 # ── Bancos de dados locais ────────────────────────────────────
 *.sqlite

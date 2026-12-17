@@ -1,0 +1,52 @@
+name: Pull request title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  pull-requests: read
+
+jobs:
+  conventional-title:
+    name: Conventional title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Squash merges usam o titulo do PR como mensagem de commit final;
+      # validamos contra o padrao Conventional Commits.
+      - uses: amannn/action-semantic-pull-request@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            docs
+            style
+            refactor
+            perf
+            test
+            build
+            ci
+            chore
+            revert
+          scopes: |
+            shared
+            web
+            desktop
+            rust
+            personas
+            worker
+            ui
+            security
+            a11y
+            app
+            views
+            ci
+            deps
+            docs
+            release
+          requireScope: false
+          subjectPattern: ^(?![A-Z]).+$
+          subjectPatternError: O titulo "{subject}" deve comecar com letra minuscula.

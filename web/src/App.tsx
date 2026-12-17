@@ -7,6 +7,7 @@ import AppLayout from "@/components/app/AppLayout";
 const Landing = lazy(() => import("@/pages/Landing"));
 const About = lazy(() => import("@/pages/About"));
 const WebApp = lazy(() => import("@/pages/WebApp"));
+const NotFound = lazy(() => import("@/pages/NotFound"));
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
         <Route element={<MarketingLayout />}>
           <Route path="/" element={<Landing />} />
           <Route path="/sobre" element={<About />} />
+          <Route path="*" element={<NotFound />} />
         </Route>
 
         {/* Web App (dashboard layout, no marketing shell) */}

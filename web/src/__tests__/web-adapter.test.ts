@@ -489,3 +489,255 @@ describe("loadPersonas", () => {
     expect(result).toEqual([]);
   });
 });
+
+// ─── Edge cases adicionais ──────────────────────────────────────────────────
+
+describe("WebAdapter - edge cases", () => {
+  it("invokeAI rejeita API key vazia com erro claro", async () => {
+    await expect(
+      adapter.invokeAI({
+        mode: "online" as const,
+        provider: "openai",
+        apiKey: "",
+        model: "gpt-5.4",
+        systemPrompt: "sys",
+        userContent: "user",
+      }),
+    ).rejects.toThrow(/API key/i);
+  });
+
+  it("addPersonaFromJson sobrescreve persona com ID duplicado", async () => {
+    const json = JSON.stringify({
+      meta: { id: "dup", display_name: "Original" },
+      character: { universe: "Test", role: "Tester" },
+      prompts: { system_prompt: "test" },
+    });
+
+    await adapter.addPersonaFromJson(json);
+    const json2 = JSON.stringify({
+      meta: { id: "dup", display_name: "Sobrescrita" },
+      character: { universe: "Test", role: "Tester" },
+      prompts: { system_prompt: "test" },
+    });
+    const result = await adapter.addPersonaFromJson(json2);
+
+    expect(result.meta.display_name).toBe("Sobrescrita");
+    const stored = JSON.parse(localStorage.getItem("pbl_personas_cache") || "[]");
+    expect(stored.filter((p: { meta?: { id?: string } }) => p.meta?.id === "dup")).toHaveLength(1);
+  });
+
+  it("loadPersonas usa cache quando dentro do TTL", async () => {
+    const personas = [{ meta: { id: "edge", display_name: "Edge" } }];
+    localStorage.setItem("pbl_personas_cache", JSON.stringify(personas));
+    const oneHourAgo = Date.now() - 1 * 60 * 60 * 1000;
+    localStorage.setItem("pbl_personas_cache_ts", String(oneHourAgo));
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    const result = await adapter.loadPersonas();
+
+    expect(result).toHaveLength(1);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("exportFile com conteúdo unicode e caracteres especiais", async () => {
+    const capturedBlob: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      capturedBlob.push(blob as Blob);
+      return "blob:fake";
+    });
+
+    await adapter.exportFile("Ação: こんにちは e русский текст", "txt", "unicode.txt");
+    const text = await capturedBlob[0].text();
+    expect(text).toContain("こんにちは");
+    expect(text).toContain("русский");
+  });
+
+  it("exportFile converte Markdown para HTML formatado quando formato é html", async () => {
+    const capturedBlob: Blob[] = [];
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+      capturedBlob.push(blob as Blob);
+      return "blob:fake-html";
+    });
+
+    await adapter.exportFile("# Título\n\nTexto **negrito**", "html", "prova.html");
+    const html = await capturedBlob[0].text();
+    expect(html).toContain("<!DOCTYPE html>");
+    expect(html).toContain("<h1>Título</h1>");
+    expect(html).toContain("<strong>negrito</strong>");
+  });
+});
+
+// ─── listModels (descoberta dinâmica) ─────────────────────────────────────────
+
+describe("listModels", () => {
+  it("retorna array vazio para ollama na web", async () => {
+    const models = await adapter.listModels("ollama", "");
+    expect(models).toEqual([]);
+  });
+
+  it("lista modelos da OpenAI com Bearer token e detecta 401 como AUTH_ERROR", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: [
+          { id: "gpt-5.4", created: 1750000000 },
+          { id: "gpt-5.4-mini", created: 1749000000 },
+        ],
+      }),
+    } as Response);
+
+    const models = await adapter.listModels("openai", "sk-proj-test-key");
+    expect(models).toHaveLength(2);
+    expect(models[0]).toMatchObject({ id: "gpt-5.4", provider: "openai" });
+
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+      ok: false,
+      status: 401,
+      text: async () => "Unauthorized",
+    } as Response);
+
+    await expect(adapter.listModels("openai", "sk-bad")).rejects.toThrow("AUTH_ERROR");
+  });
+
+  it("lista modelos da Anthropic enviando headers de browser access", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: [
+          {
+            id: "claude-sonnet-4-6",
+            display_name: "Claude Sonnet 4.6",
+            created_at: "2026-02-19T00:00:00Z",
+          },
+        ],
+      }),
+    } as Response);
+
+    const models = await adapter.listModels("anthropic", "sk-ant-test-key");
+    expect(models).toHaveLength(1);
+    expect(models[0].name).toBe("Claude Sonnet 4.6");
+    const headers = (fetchSpy.mock.calls[0][1]?.headers as Record<string, string>) || {};
+    expect(headers["x-api-key"]).toBe("sk-ant-test-key");
+    expect(headers["anthropic-dangerous-direct-browser-access"]).toBe("true");
+  });
+
+  it("lista modelos do Gemini filtrando generateContent e removendo prefixo models/", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        models: [
+          {
+            name: "models/gemini-2.5-flash",
+            displayName: "Gemini 2.5 Flash",
+            inputTokenLimit: 1048576,
+            supportedGenerationMethods: ["generateContent"],
+          },
+          {
+            name: "models/text-embedding-004",
+            displayName: "Embedding",
+            supportedGenerationMethods: ["embedContent"],
+          },
+        ],
+      }),
+    } as Response);
+
+    const models = await adapter.listModels("gemini", "AIza-test-key");
+    expect(models).toHaveLength(1);
+    expect(models[0]).toMatchObject({
+      id: "gemini-2.5-flash",
+      name: "Gemini 2.5 Flash",
+      contextWindow: 1048576,
+    });
+  });
+
+  it("lista modelos públicos do OpenRouter sem precisar de API key com visão e preço", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: [
+          {
+            id: "anthropic/claude-sonnet-4.6",
+            name: "Claude Sonnet 4.6",
+            context_length: 200000,
+            architecture: { input_modalities: ["text", "image"] },
+            pricing: { prompt: "0.000003", completion: "0.000015" },
+          },
+          {
+            id: "meta-llama/llama-3.3:free",
+            name: "Llama Free",
+            context_length: 131072,
+            architecture: { input_modalities: ["text"] },
+            pricing: { prompt: "0", completion: "0" },
+          },
+        ],
+      }),
+    } as Response);
+
+    const models = await adapter.listModels("openrouter", "");
+    expect(models).toHaveLength(2);
+    expect(models[0].supportsVision).toBe(true);
+    expect(models[0].pricing).toEqual({ inputPer1M: 3, outputPer1M: 15 });
+    expect(models[1].isFree).toBe(true);
+    expect(models[1].supportsVision).toBe(false);
+  });
+});
+
+// ─── testConnection (mini teste da API) ──────────────────────────────────────
+
+describe("testConnection", () => {
+  it("retorna ok e latência quando Gemini responde 200", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ text: "OK" }] } }],
+      }),
+    } as Response);
+
+    const res = await adapter.testConnection({
+      mode: "online",
+      provider: "gemini",
+      apiKey: "AIza-test-key",
+      model: "gemini-2.5-flash",
+    });
+
+    expect(res.ok).toBe(true);
+    expect(res.model).toBe("gemini-2.5-flash");
+    expect(typeof res.latencyMs).toBe("number");
+  });
+
+  it("traduz erro 429 com limit: 0 em mensagem clara sobre cota gratuita", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
+      ok: false,
+      status: 429,
+      text: async () =>
+        JSON.stringify({
+          error: { code: 429, message: "Quota exceeded ... limit: 0" },
+        }),
+    } as Response);
+
+    await expect(
+      adapter.testConnection({
+        mode: "online",
+        provider: "gemini",
+        apiKey: "AIza-free-key",
+        model: "gemini-3.1-pro",
+      }),
+    ).rejects.toThrow(/cota gratuita/i);
+  });
+
+  it("rejeita chave vazia no modo online", async () => {
+    await expect(
+      adapter.testConnection({
+        mode: "online",
+        provider: "openai",
+        apiKey: "",
+        model: "gpt-5.4",
+      }),
+    ).rejects.toThrow(/API key/i);
+  });
+});

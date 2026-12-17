@@ -1,534 +1,1246 @@
 /**
  * @module SettingsView
- * @description Tela de configurações da aplicação PBL.
+ * @description Tela de configurações do PBL organizada em 3 abas enxutas:
+ * - **Geral**: Tema, idioma da interface e formato/idioma padrão das atividades
+ * - **Inteligência Artificial**: Modo (Manual grátis, Nuvem, Local) e credenciais com aviso de privacidade
+ * - **Dados e Sobre**: Resumo do histórico (sem duplicar a tela de Histórico), suporte, sobre e reset
  *
- * Permite ao professor configurar:
- * - **Modo de IA**: Offline (Ollama), Online (API) ou Manual (copiar prompt)
- * - **Provedor e modelo**: OpenAI, Anthropic, Gemini, OpenRouter, Groq
- * - **Ollama**: modelo e URL do servidor local
- * - **Saída**: idioma e formato do conteúdo gerado
- * - **Histórico**: visualização, exclusão individual e limpeza total
- * - **Zona de perigo**: reset completo da aplicação
- *
- * ## Persistência
- *
- * As configurações são mantidas em um estado local (`local`) durante a edição.
- * Só são aplicadas e persistidas no localStorage quando o usuário clica em
- * "Salvar configurações". Isso previne salvamento acidental de configurações
- * parcialmente preenchidas.
- *
- * ## Segurança
- *
- * O campo de API Key usa `type="password"` para mascarar o valor na tela.
- * Em versões futuras, será migrado para armazenamento seguro (keychain nativo
- * via `tauri-plugin-store`).
+ * Barra fixa inferior aparece sempre que houver alterações pendentes para evitar perda acidental.
  */
 
-import { memo, useState, useEffect } from "react";
+import { memo, useState, useEffect, useMemo, useId, useRef } from "react";
 import {
+  APP_VERSION,
   MODEL_PLACEHOLDERS,
   OUTPUT_LANGUAGES,
-  OUTPUT_FORMATS,
-  AVAILABLE_MODELS,
+  getOutputFormats,
+  applyTheme,
+  type ThemeMode,
   type Settings,
   type HistoryItem,
 } from "@pbl/shared/constants";
+import {
+  MIN_API_KEY_LENGTH_FOR_DISCOVERY,
+  clearCachedModels,
+  detectProviderFromApiKey,
+  getCachedModels,
+  getFallbackModels,
+  isAuthErrorMessage,
+  normalizeAndFilterModels,
+  providerRequiresApiKeyForModels,
+  setCachedModels,
+  type ConnectionTestResult,
+  type ModelListSource,
+  type ProviderModel,
+} from "@pbl/shared/models";
 import Icon from "@pbl/shared/components/Icon";
+import Select from "@pbl/shared/components/Select";
+import ModelPicker from "@pbl/shared/components/ModelPicker";
+import ConfirmDialog from "@pbl/shared/components/ConfirmDialog";
 import { toast } from "@pbl/shared/components/Toast";
 import { getStorage } from "@pbl/shared/storage";
+import { useI18n, INTERFACE_LANGUAGES } from "@pbl/shared/i18n";
 
 interface Props {
-  /** Configurações globais atuais */
   settings: Settings;
-  /** Desktop-only: status do Ollama (quando true, habilita modo offline) */
   ollamaOnline?: boolean;
-  /** Callback para salvar novas configurações */
   onSave: (s: Settings) => void;
-  /** Histórico de adaptações para gerenciamento */
   history: HistoryItem[];
-  /** Callback para excluir item individual do histórico */
   onDeleteHistory: (index: number) => void;
-  /** Callback para limpar todo o histórico */
   onClearHistory: () => void;
-  /** Callback para remover a API key do keychain (desktop) ou sessionStorage (web) */
   onDeleteApiKey?: () => void;
-  /** Callback executado para extrair e baixar e analisar logs da aplicação */
   onDownloadLogs?: () => void;
-  /** Callback para enviar log anonimamente via Worker (TODO) */
-  // onSendLogs?: () => void;
-  /** Plataforma atual exibida na seção "Sobre". Default: "Web" */
+  onListModels?: (
+    provider: string,
+    apiKey: string,
+    ollamaUrl?: string,
+  ) => Promise<ProviderModel[]>;
+  onTestConnection?: (params: {
+    mode: "offline" | "online";
+    provider: string;
+    apiKey: string;
+    model: string;
+    ollamaUrl?: string;
+  }) => Promise<ConnectionTestResult>;
   platform?: "Web" | "Desktop";
 }
+
+type SettingsTab = "general" | "ai" | "data";
+type ModelFetchStatus = "idle" | "loading" | "ready" | "auth-error" | "error";
+type TestConnectionState =
+  | { status: "idle" }
+  | { status: "testing" }
+  | { status: "success"; result: ConnectionTestResult }
+  | { status: "error"; message: string };
+
+const INPUT_CLASS =
+  "pbl-field h-10 bg-bg-2 border border-border rounded-sm text-txt placeholder:text-txt-3 text-[13px] px-3.5";
 
 export default memo(function SettingsView({
   settings,
   ollamaOnline,
   onSave,
   history,
-  onDeleteHistory,
   onClearHistory,
   onDeleteApiKey,
   onDownloadLogs,
-  // onSendLogs,
+  onListModels,
+  onTestConnection,
   platform = "Web",
 }: Props) {
-  /** Estado local editável (não persiste até clicar "Salvar") */
+  const [activeTab, setActiveTab] = useState<SettingsTab>("general");
   const [local, setLocal] = useState<Settings>({ ...settings });
+  const [showApiKey, setShowApiKey] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [discoveredModels, setDiscoveredModels] = useState<ProviderModel[]>(() =>
+    getFallbackModels(settings.provider),
+  );
+  const [modelSource, setModelSource] = useState<ModelListSource>("fallback");
+  const [modelStatus, setModelStatus] = useState<ModelFetchStatus>("idle");
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const [ollamaModels, setOllamaModels] = useState<ProviderModel[]>([]);
+  const [ollamaLoading, setOllamaLoading] = useState(false);
+  const [ollamaRefreshNonce, setOllamaRefreshNonce] = useState(0);
+  const [testState, setTestState] = useState<TestConnectionState>({ status: "idle" });
+  const { t } = useI18n();
 
-  // Sincroniza estado local quando props mudam externamente
+  const langId = useId();
+  const outLangId = useId();
+  const outFmtId = useId();
+  const providerId = useId();
+  const modelId = useId();
+  const apiKeyId = useId();
+  const ollamaModelId = useId();
+  const ollamaUrlId = useId();
+  const tabBaseId = useId();
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const prevSettingsRef = useRef<Settings>(settings);
+  const modelsByProviderRef = useRef<Record<string, string>>({
+    [settings.provider]: settings.model,
+  });
+  const forceCloudRefreshRef = useRef(false);
+  const forceOllamaRefreshRef = useRef(false);
+
   useEffect(() => {
+    const prevProp = prevSettingsRef.current;
+    prevSettingsRef.current = settings;
     setLocal((prev) => {
-      // Preserva campos que o usuário está editando (apiKey)
-      // mas sincroniza o resto
-      const next = { ...settings };
-      if (prev.apiKey !== settings.apiKey && prev.apiKey) {
-        next.apiKey = prev.apiKey;
+      const next = { ...prev };
+      for (const key of Object.keys(settings) as (keyof Settings)[]) {
+        if (settings[key] !== prevProp[key]) {
+          // Only sync fields that actually changed externally (preserves unsaved drafts)
+          if (key === "apiKey" && prev.apiKey && prev.apiKey !== prevProp.apiKey) {
+            continue;
+          }
+          (next as Record<string, unknown>)[key] = settings[key];
+        }
       }
       return next;
     });
   }, [settings]);
 
-  /** Atualiza campos parciais do estado local */
+  const hasUnsavedChanges = useMemo(
+    () =>
+      local.mode !== settings.mode ||
+      local.provider !== settings.provider ||
+      local.model !== settings.model ||
+      local.ollamaModel !== settings.ollamaModel ||
+      local.ollamaUrl !== settings.ollamaUrl ||
+      local.apiKey !== settings.apiKey ||
+      local.outputLanguage !== settings.outputLanguage ||
+      local.outputFormat !== settings.outputFormat,
+    [local, settings],
+  );
+
   function update(partial: Partial<Settings>) {
     setLocal((s) => ({ ...s, ...partial }));
   }
 
-  /** Persiste as configurações e exibe feedback visual */
-  function save() {
-    onSave(local);
-    toast("Configurações salvas com sucesso!", "success");
+  function handleProviderChange(nextProvider: string) {
+    modelsByProviderRef.current[local.provider] = local.model;
+    const remembered = modelsByProviderRef.current[nextProvider];
+    const nextModel =
+      remembered !== undefined
+        ? remembered
+        : MODEL_PLACEHOLDERS[nextProvider] || "";
+    update({ provider: nextProvider, model: nextModel });
   }
 
-  /** Definição dos modos de IA disponíveis com descrições */
+  // ── Descoberta automática de modelos na nuvem (debounced + cache) ──
+  useEffect(() => {
+    const provider = local.provider;
+    const trimmedKey = local.apiKey.trim();
+    const forceRefresh = forceCloudRefreshRef.current;
+    forceCloudRefreshRef.current = false;
+
+    if (activeTab !== "ai" || local.mode !== "online" || !onListModels) {
+      setDiscoveredModels(getFallbackModels(provider));
+      setModelSource("fallback");
+      setModelStatus("idle");
+      return;
+    }
+
+    if (
+      providerRequiresApiKeyForModels(provider) &&
+      trimmedKey.length < MIN_API_KEY_LENGTH_FOR_DISCOVERY
+    ) {
+      setDiscoveredModels(getFallbackModels(provider));
+      setModelSource("fallback");
+      setModelStatus("idle");
+      return;
+    }
+
+    if (!forceRefresh) {
+      const cached = getCachedModels(provider, trimmedKey);
+      if (cached) {
+        setDiscoveredModels(cached.models);
+        setModelSource("cache");
+        setModelStatus("ready");
+        return;
+      }
+    }
+
+    // Troca imediata para fallback do provedor atual enquanto carrega
+    setDiscoveredModels(getFallbackModels(provider));
+    setModelSource("fallback");
+
+    let cancelled = false;
+    const delayMs =
+      forceRefresh || (!providerRequiresApiKeyForModels(provider) && !trimmedKey)
+        ? 0
+        : 650;
+
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      setModelStatus("loading");
+
+      onListModels(provider, trimmedKey)
+        .then((raw) => {
+          if (cancelled) return;
+          const normalized = normalizeAndFilterModels(provider, raw);
+          if (normalized.length > 0) {
+            setCachedModels(provider, trimmedKey, normalized);
+            setDiscoveredModels(normalized);
+            setModelSource("api");
+          } else {
+            setDiscoveredModels(getFallbackModels(provider));
+            setModelSource("fallback");
+          }
+          setModelStatus("ready");
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setDiscoveredModels(getFallbackModels(provider));
+          setModelSource("fallback");
+          setModelStatus(isAuthErrorMessage(err) ? "auth-error" : "error");
+        });
+    }, delayMs);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    activeTab,
+    local.mode,
+    local.provider,
+    local.apiKey,
+    onListModels,
+    refreshNonce,
+  ]);
+
+  // ── Descoberta de modelos locais instalados no Ollama (/api/tags) ──
+  useEffect(() => {
+    const forceRefresh = forceOllamaRefreshRef.current;
+    forceOllamaRefreshRef.current = false;
+
+    if (
+      activeTab !== "ai" ||
+      local.mode !== "offline" ||
+      !ollamaOnline ||
+      !onListModels
+    ) {
+      return;
+    }
+
+    const urlKey = local.ollamaUrl.trim() || "http://localhost:11434";
+    if (!forceRefresh) {
+      const cached = getCachedModels("ollama", urlKey);
+      if (cached) {
+        setOllamaModels(cached.models);
+        return;
+      }
+    }
+
+    let cancelled = false;
+    const delayMs = forceRefresh ? 0 : 350;
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      setOllamaLoading(true);
+      onListModels("ollama", "", urlKey)
+        .then((raw) => {
+          if (cancelled) return;
+          const normalized = normalizeAndFilterModels("ollama", raw);
+          setCachedModels("ollama", urlKey, normalized);
+          setOllamaModels(normalized);
+        })
+        .catch(() => {
+          if (!cancelled) setOllamaModels([]);
+        })
+        .finally(() => {
+          if (!cancelled) setOllamaLoading(false);
+        });
+    }, delayMs);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [
+    activeTab,
+    local.mode,
+    local.ollamaUrl,
+    ollamaOnline,
+    onListModels,
+    ollamaRefreshNonce,
+  ]);
+
+  const providerLabels: Record<string, string> = useMemo(
+    () => ({
+      openai: t("settings.providerOpenAI"),
+      anthropic: t("settings.providerAnthropic"),
+      openrouter: t("settings.providerOpenRouter"),
+      groq: t("settings.providerGroq"),
+      gemini: t("settings.providerGemini"),
+    }),
+    [t],
+  );
+
+  const detectedProvider = useMemo(
+    () => detectProviderFromApiKey(local.apiKey),
+    [local.apiKey],
+  );
+
+  const canRefreshCloud =
+    Boolean(onListModels) &&
+    (!providerRequiresApiKeyForModels(local.provider) ||
+      local.apiKey.trim().length >= MIN_API_KEY_LENGTH_FOR_DISCOVERY);
+
+  function handleManualRefreshCloud() {
+    clearCachedModels(local.provider);
+    forceCloudRefreshRef.current = true;
+    setRefreshNonce((n) => n + 1);
+  }
+
+  function handleManualRefreshOllama() {
+    clearCachedModels("ollama");
+    forceOllamaRefreshRef.current = true;
+    setOllamaRefreshNonce((n) => n + 1);
+  }
+
+  // Limpa resultado do teste anterior quando parâmetros de conexão mudam
+  useEffect(() => {
+    setTestState({ status: "idle" });
+  }, [
+    local.mode,
+    local.provider,
+    local.model,
+    local.apiKey,
+    local.ollamaModel,
+    local.ollamaUrl,
+  ]);
+
+  async function handleRunConnectionTest(mode: "offline" | "online") {
+    if (!onTestConnection || testState.status === "testing") return;
+    setTestState({ status: "testing" });
+    try {
+      const result = await onTestConnection({
+        mode,
+        provider: mode === "offline" ? "ollama" : local.provider,
+        apiKey: mode === "offline" ? "" : local.apiKey.trim(),
+        model: mode === "offline" ? local.ollamaModel.trim() : local.model.trim(),
+        ollamaUrl: mode === "offline" ? local.ollamaUrl.trim() : undefined,
+      });
+      setTestState({ status: "success", result });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : String(err || t("errors.unknownError"));
+      setTestState({ status: "error", message: msg });
+    }
+  }
+
+  function save() {
+    onSave(local);
+    toast(t("settings.saved"), "success");
+  }
+
+  function discard() {
+    setLocal({ ...settings });
+  }
+
+  const tabs: { id: SettingsTab; label: string }[] = [
+    { id: "general", label: t("settings.tabGeneral") },
+    { id: "ai", label: t("settings.tabAi") },
+    { id: "data", label: t("settings.tabData") },
+  ];
+
   const modes: { value: Settings["mode"]; title: string; desc: string }[] = [
     {
-      value: "offline",
-      title: "Offline (Ollama)",
-      desc:
-        ollamaOnline !== undefined
-          ? "Usa IA local na sua máquina. Requer Ollama instalado."
-          : "Disponível apenas no app desktop. Baixe em github.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/releases",
+      value: "manual",
+      title: t("settings.manual"),
+      desc: t("settings.manualDesc"),
     },
     {
       value: "online",
-      title: "Online (API)",
-      desc: "Usa um provider externo. Necessário API key.",
+      title: t("settings.online"),
+      desc: t("settings.onlineDesc"),
     },
     {
-      value: "manual",
-      title: "Manual (copiar prompt)",
-      desc: "Gera o prompt para você colar no ChatGPT, Claude ou Gemini.",
+      value: "offline",
+      title: t("settings.offline"),
+      desc:
+        ollamaOnline !== undefined
+          ? t("settings.offlineDesc")
+          : t("settings.offlineDesktopOnly"),
     },
   ];
 
   return (
-    <section>
-      <div className="mb-8">
-        <h1 className="text-[28px] font-bold text-txt mb-1.5">Configurações</h1>
-        <p className="text-sm text-txt-2">
-          Configure o modo de IA, idioma e preferências
-        </p>
-      </div>
+    <section className="space-y-8 pb-20">
+      <div>
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6">
+          <div>
+            <h1 className="text-[26px] sm:text-[30px] font-semibold tracking-[-0.03em] text-txt leading-tight">
+              {t("settings.title")}
+            </h1>
+            <p className="text-[14px] text-txt-2 mt-1.5">
+              {t("settings.subtitle")}
+            </p>
+          </div>
 
-      {/* Seleção do modo de IA */}
-      <div className="bg-bg-2 border border-border rounded p-6 mb-5">
-        <h2 className="text-sm font-semibold mb-4">Modo de IA</h2>
-        <div className="flex flex-col gap-2.5">
-          {modes.map((m) => (
-            <label
-              key={m.value}
-              className={`flex items-start gap-2.5 p-3.5 rounded-sm border transition-all
-                ${m.value === "offline" && ollamaOnline === undefined ? "border-border opacity-40 cursor-not-allowed" : "cursor-pointer"}
-                ${local.mode === m.value && (m.value !== "offline" || ollamaOnline !== undefined) ? "border-accent bg-accent/6" : "border-border hover:border-border"}`}
-            >
-              <input
-                type="radio"
-                name="mode"
-                value={m.value}
-                checked={local.mode === m.value}
-                onChange={() => {
-                  if (m.value !== "offline" || ollamaOnline !== undefined)
-                    update({ mode: m.value });
-                }}
-                disabled={m.value === "offline" && ollamaOnline === undefined}
-                className="mt-0.5 accent-accent"
-              />
-              <div>
-                <strong className="text-[13px] block mb-0.5">
-                  {m.title}
-                  {m.value === "offline" && ollamaOnline === undefined && (
-                    <span className="ml-2 text-[10px] text-gold font-normal px-1.5 py-0.5 rounded bg-gold/10 border border-gold/20">
-                      Desktop only
-                    </span>
-                  )}
-                </strong>
-                <small className="text-[11px] text-txt-3">{m.desc}</small>
-              </div>
-            </label>
-          ))}
-        </div>
-      </div>
-
-      {/* Configurações do Ollama (modo offline, desktop-only) */}
-      {local.mode === "offline" && ollamaOnline !== undefined && (
-        <div className="bg-bg-2 border border-border rounded p-6 mb-5">
-          <h2 className="text-sm font-semibold mb-4">Ollama</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs text-txt-2 font-medium">Modelo</label>
-              <input
-                value={local.ollamaModel}
-                onChange={(e) => update({ ollamaModel: e.target.value })}
-                placeholder="ex: llama3, mistral, phi3"
-                className="bg-bg border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs text-txt-2 font-medium">
-                URL do servidor
-              </label>
-              <input
-                value={local.ollamaUrl}
-                onChange={(e) => update({ ollamaUrl: e.target.value })}
-                placeholder="http://localhost:11434"
-                className="bg-bg border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-              />
-            </div>
-          </div>
-          <div className="flex items-center gap-2 text-xs text-txt-2 mt-2.5">
-            <span
-              className={`w-2 h-2 rounded-full inline-block ${ollamaOnline ? "bg-ok shadow-[0_0_6px_#22c55e]" : "bg-danger"}`}
-            />
-            <span>
-              {ollamaOnline
-                ? `Ollama detectado em ${local.ollamaUrl}`
-                : "Ollama não detectado. Instale em ollama.com"}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* Configurações de provedor online */}
-      {local.mode === "online" && (
-        <div className="bg-bg-2 border border-border rounded p-6 mb-5">
-          <h2 className="text-sm font-semibold mb-4">Provider Online</h2>
-          <div className="flex flex-col gap-1.5 mb-4">
-            <label className="text-xs text-txt-2 font-medium">Provider</label>
-            <select
-              value={local.provider}
-              onChange={(e) => update({ provider: e.target.value })}
-              className="bg-bg border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-            >
-              <option value="openai">OpenAI (GPT-5.4)</option>
-              <option value="anthropic">Anthropic (Claude 4.6)</option>
-              <option value="openrouter">OpenRouter (uma key - todos)</option>
-              <option value="groq">Groq (ultra-rápido, LLaMA/GPT-OSS)</option>
-              <option value="gemini">Google Gemini (3.1/2.5)</option>
-            </select>
-          </div>
-          <div className="flex flex-col gap-1.5 mb-4">
-            <label className="text-xs text-txt-2 font-medium">Modelo</label>
-            {AVAILABLE_MODELS[local.provider] ? (
-              <div className="flex flex-col gap-2">
-                <select
-                  value={
-                    AVAILABLE_MODELS[local.provider]?.some((m) => m.id === local.model) && local.model !== "custom_other"
-                      ? local.model
-                      : "custom_other"
-                  }
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    update({ model: val === "custom_other" ? "" : val });
-                  }}
-                  className="bg-bg border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-                >
-                  <option value="" disabled>Selecione um modelo...</option>
-                  {AVAILABLE_MODELS[local.provider].map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-                {(!AVAILABLE_MODELS[local.provider]?.some((m) => m.id === local.model) || local.model === "custom_other") && (
-                  <input
-                    value={local.model === "custom_other" ? "" : local.model}
-                    onChange={(e) => update({ model: e.target.value })}
-                    placeholder={MODEL_PLACEHOLDERS[local.provider] || "Digite o ID exato do modelo (ex: gpt-5.4)"}
-                    className="bg-bg border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-                  />
-                )}
-              </div>
-            ) : (
-              <input
-                value={local.model}
-                onChange={(e) => update({ model: e.target.value })}
-                placeholder={MODEL_PLACEHOLDERS[local.provider] || "nome do modelo"}
-                className="bg-bg border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-              />
-            )}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs text-txt-2 font-medium">API Key</label>
-            <input
-              type="password"
-              value={local.apiKey}
-              onChange={(e) => update({ apiKey: e.target.value })}
-              placeholder="sk-..."
-              className="bg-bg border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Configurações de saída */}
-      <div className="bg-bg-2 border border-border rounded p-6 mb-5">
-        <h2 className="text-sm font-semibold mb-4">Saída</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs text-txt-2 font-medium">
-              Idioma da resposta
-            </label>
-            <select
-              value={local.outputLanguage}
-              onChange={(e) => update({ outputLanguage: e.target.value })}
-              className="bg-bg border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-            >
-              {Object.entries(OUTPUT_LANGUAGES).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs text-txt-2 font-medium">
-              Formato padrão
-            </label>
-            <select
-              value={local.outputFormat}
-              onChange={(e) => update({ outputFormat: e.target.value })}
-              className="bg-bg border border-border rounded-sm text-txt text-[13px] px-3.5 py-2.5 outline-none focus:border-accent transition-colors"
-            >
-              {Object.entries(OUTPUT_FORMATS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Botão salvar */}
-      <button
-        onClick={save}
-        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-sm bg-accent text-white text-[13px] font-medium hover:bg-accent-2 transition-colors"
-      >
-        <Icon name="save" size={15} /> Salvar configurações
-      </button>
-
-      {/* Gerenciamento do histórico */}
-      <div className="bg-bg-2 border border-border rounded p-6 mt-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-sm font-semibold">
-            Histórico de Adaptações ({history.length})
-          </h2>
-          {history.length > 0 && (
+          {!hasUnsavedChanges && (
             <button
-              onClick={() => setConfirmClear(true)}
-              className="inline-flex items-center gap-1.5 text-[12px] text-danger border border-danger/20 bg-danger/10 rounded-sm px-3 py-1.5 hover:bg-danger/20 transition-colors"
+              type="button"
+              onClick={save}
+              className="pbl-btn-secondary h-9 px-3.5 text-[13px] w-full sm:w-auto shrink-0"
             >
-              <Icon name="trash" size={13} /> Limpar tudo
+              <Icon name="save" size={14} /> {t("settings.save")}
             </button>
           )}
+        </header>
+
+        {/* Tabs em linha (underline) — sem caixa em volta, com suporte WAI-ARIA */}
+        <div
+          role="tablist"
+          aria-label={t("settings.title")}
+          className="flex items-center gap-6 border-b border-border/60 overflow-x-auto"
+        >
+          {tabs.map((tab, idx) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[idx] = el;
+                }}
+                id={`${tabBaseId}-tab-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                aria-controls={`${tabBaseId}-panel-${tab.id}`}
+                tabIndex={active ? 0 : -1}
+                onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowRight") {
+                    e.preventDefault();
+                    const next = (idx + 1) % tabs.length;
+                    setActiveTab(tabs[next].id);
+                    tabRefs.current[next]?.focus();
+                  } else if (e.key === "ArrowLeft") {
+                    e.preventDefault();
+                    const prev = (idx - 1 + tabs.length) % tabs.length;
+                    setActiveTab(tabs[prev].id);
+                    tabRefs.current[prev]?.focus();
+                  } else if (e.key === "Home") {
+                    e.preventDefault();
+                    setActiveTab(tabs[0].id);
+                    tabRefs.current[0]?.focus();
+                  } else if (e.key === "End") {
+                    e.preventDefault();
+                    setActiveTab(tabs[tabs.length - 1].id);
+                    tabRefs.current[tabs.length - 1]?.focus();
+                  }
+                }}
+                className={`relative pb-3 text-[13px] font-medium whitespace-nowrap transition-colors ${
+                  active
+                    ? "text-txt after:absolute after:inset-x-0 after:bottom-0 after:h-[2px] after:bg-accent after:rounded-full"
+                    : "text-txt-3 hover:text-txt"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
+      </div>
 
-        {history.length === 0 && (
-          <div className="text-sm text-txt-3 text-center py-6">
-            Nenhuma adaptação salva.
+      {/* ── Tab 1: Geral ── */}
+      {activeTab === "general" && (
+        <div
+          id={`${tabBaseId}-panel-general`}
+          role="tabpanel"
+          aria-labelledby={`${tabBaseId}-tab-general`}
+          className="space-y-8"
+        >
+          <div className="space-y-5">
+            {/* Tema */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-6">
+              <div>
+                <h2 className="text-[14px] font-medium text-txt">
+                  {t("settings.theme")}
+                </h2>
+              </div>
+              <div
+                role="radiogroup"
+                aria-label={t("settings.theme")}
+                className="grid grid-cols-3 gap-0.5 p-1 bg-bg-2 rounded-sm w-full sm:w-auto"
+              >
+                {(
+                  [
+                    { value: "dark", label: t("settings.themeDark"), icon: "moon" },
+                    { value: "light", label: t("settings.themeLight"), icon: "sun" },
+                    { value: "system", label: t("settings.themeSystem"), icon: "monitor" },
+                  ] as { value: ThemeMode; label: string; icon: string }[]
+                ).map((opt) => {
+                  const active = (local.theme ?? "dark") === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        update({ theme: opt.value });
+                        applyTheme(opt.value);
+                        onSave({ ...settings, theme: opt.value });
+                      }}
+                      className={`inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12px] font-medium transition-colors min-w-0 ${
+                        active
+                          ? "bg-bg-3 text-txt"
+                          : "text-txt-3 hover:text-txt"
+                      }`}
+                    >
+                      <Icon
+                        name={opt.icon}
+                        size={13}
+                        className={active ? "text-accent shrink-0" : "text-txt-3 shrink-0"}
+                      />
+                      <span className="truncate">{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Idioma da interface */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-6">
+              <label
+                htmlFor={langId}
+                className="text-[14px] font-medium text-txt"
+              >
+                {t("settings.interfaceLanguage")}
+              </label>
+              <div className="w-full sm:w-[240px]">
+                <Select
+                  id={langId}
+                  value={local.interfaceLanguage}
+                  ariaLabel={t("settings.interfaceLanguage")}
+                  onChange={(lang) => {
+                    update({ interfaceLanguage: lang });
+                    onSave({ ...settings, interfaceLanguage: lang });
+                  }}
+                  options={Object.entries(INTERFACE_LANGUAGES).map(([k, v]) => ({
+                    value: k,
+                    label: v,
+                  }))}
+                  className="!bg-bg-2"
+                />
+              </div>
+            </div>
           </div>
-        )}
 
-        <div className="flex flex-col gap-2 max-h-80 overflow-y-auto">
-          {history.map((item, i) => (
-            <div
-              key={`${item.date}-${item.persona}-${i}`}
-              className="flex items-center justify-between gap-3 bg-bg border border-border rounded-sm px-4 py-3"
-            >
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium truncate">
-                  {item.persona}
+          {/* Padrão das atividades geradas */}
+          <div className="pt-7 border-t border-border/45 space-y-4">
+            <h2 className="text-[14px] font-medium text-txt">
+              {t("settings.output")}
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor={outLangId}
+                  className="text-[12px] text-txt-2 font-medium"
+                >
+                  {t("settings.outputLanguage")}
+                </label>
+                <Select
+                  id={outLangId}
+                  value={local.outputLanguage}
+                  ariaLabel={t("settings.outputLanguage")}
+                  onChange={(outputLanguage) => update({ outputLanguage })}
+                  options={Object.entries(OUTPUT_LANGUAGES).map(([k, v]) => ({
+                    value: k,
+                    label: v,
+                  }))}
+                  className="!bg-bg-2"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor={outFmtId}
+                  className="text-[12px] text-txt-2 font-medium"
+                >
+                  {t("settings.outputFormat")}
+                </label>
+                <Select
+                  id={outFmtId}
+                  value={local.outputFormat}
+                  ariaLabel={t("settings.outputFormat")}
+                  onChange={(outputFormat) => update({ outputFormat })}
+                  options={Object.entries(getOutputFormats(t)).map(([k, v]) => ({
+                    value: k,
+                    label: v,
+                  }))}
+                  className="!bg-bg-2"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Tab 2: Inteligência Artificial ── */}
+      {activeTab === "ai" && (
+        <div
+          id={`${tabBaseId}-panel-ai`}
+          role="tabpanel"
+          aria-labelledby={`${tabBaseId}-tab-ai`}
+          className="space-y-8"
+        >
+          {/* Escolha de modo — aqui os cards têm função interativa real (radio group) */}
+          <div>
+            <h2 className="text-[14px] font-medium text-txt mb-3.5">
+              {t("settings.aiMode")}
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {modes.map((m) => {
+                const disabled =
+                  m.value === "offline" && ollamaOnline === undefined;
+                const selected = local.mode === m.value && !disabled;
+                return (
+                  <label
+                    key={m.value}
+                    className={`flex flex-col gap-2 p-4 rounded-sm border transition-colors ${
+                      disabled
+                        ? "border-border/60 opacity-45 cursor-not-allowed bg-bg-2/30"
+                        : "cursor-pointer"
+                    } ${
+                      selected
+                        ? "border-accent bg-bg-2"
+                        : !disabled
+                          ? "border-border bg-bg-2/40 hover:bg-bg-2 hover:border-border-strong"
+                          : ""
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2">
+                        <input
+                          type="radio"
+                          name="mode"
+                          value={m.value}
+                          checked={local.mode === m.value}
+                          onChange={() => {
+                            if (!disabled) update({ mode: m.value });
+                          }}
+                          disabled={disabled}
+                          className="accent-accent mt-0.5"
+                        />
+                        <strong className="text-[13px] font-semibold text-txt leading-snug">
+                          {m.title}
+                        </strong>
+                      </div>
+                      {disabled && (
+                        <span className="text-[11px] text-gold px-1.5 py-0.5 rounded-sm bg-bg-3 shrink-0">
+                          {t("settings.desktopOnly")}
+                        </span>
+                      )}
+                    </div>
+                    <small className="text-[12px] text-txt-2 leading-relaxed">
+                      {m.desc}
+                    </small>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          {local.mode === "offline" && ollamaOnline !== undefined && (
+            <div className="space-y-4">
+              <h2 className="text-[14px] font-medium text-txt">
+                {t("settings.ollama")}
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={ollamaModelId}
+                      className="text-[12px] text-txt-2 font-medium"
+                    >
+                      {t("settings.ollamaModel")}
+                    </label>
+                    {ollamaOnline && onListModels && (
+                      <button
+                        type="button"
+                        onClick={handleManualRefreshOllama}
+                        disabled={ollamaLoading}
+                        className="inline-flex items-center gap-1 text-[11px] text-txt-3 hover:text-accent transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        <Icon
+                          name="refresh"
+                          size={11}
+                          className={ollamaLoading ? "animate-spin" : ""}
+                        />
+                        <span>{t("settings.refreshModels")}</span>
+                      </button>
+                    )}
+                  </div>
+                  {ollamaOnline && ollamaModels.length > 0 ? (
+                    <ModelPicker
+                      id={ollamaModelId}
+                      value={local.ollamaModel}
+                      models={ollamaModels}
+                      onChange={(ollamaModel) => update({ ollamaModel })}
+                      placeholder={t("settings.selectModel")}
+                      customInputPlaceholder={t("settings.ollamaModelPlaceholder")}
+                      ariaLabel={t("settings.ollamaModel")}
+                      className="!bg-bg-2"
+                      loading={ollamaLoading}
+                    />
+                  ) : (
+                    <input
+                      id={ollamaModelId}
+                      value={local.ollamaModel}
+                      onChange={(e) => update({ ollamaModel: e.target.value })}
+                      placeholder={t("settings.ollamaModelPlaceholder")}
+                      className={`${INPUT_CLASS} font-mono`}
+                    />
+                  )}
+                  {ollamaOnline && onListModels && (
+                    <p className="text-[11px] text-txt-3">
+                      {ollamaLoading
+                        ? t("settings.refreshingModels")
+                        : ollamaModels.length > 0
+                          ? t("settings.modelsStatusOllamaCount", {
+                              count: String(ollamaModels.length),
+                            })
+                          : t("settings.modelsStatusOllamaEmpty")}
+                    </p>
+                  )}
                 </div>
-                <div className="text-[11px] text-txt-2 mt-0.5">
-                  {item.subject} · {item.date}
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor={ollamaUrlId}
+                    className="text-[12px] text-txt-2 font-medium"
+                  >
+                    {t("settings.ollamaUrl")}
+                  </label>
+                  <input
+                    id={ollamaUrlId}
+                    value={local.ollamaUrl}
+                    onChange={(e) => update({ ollamaUrl: e.target.value })}
+                    placeholder="http://localhost:11434"
+                    className={`${INPUT_CLASS} font-mono`}
+                  />
                 </div>
               </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <div className="flex items-center gap-2 text-[13px] text-txt-2">
+                  <span
+                    className={`w-2 h-2 rounded-full inline-block ${
+                      ollamaOnline ? "bg-ok" : "bg-danger"
+                    }`}
+                  />
+                  <span>
+                    {ollamaOnline
+                      ? t("settings.ollamaDetected", { url: local.ollamaUrl })
+                      : t("settings.ollamaNotDetected")}
+                  </span>
+                </div>
+                {ollamaOnline && onTestConnection && (
+                  <button
+                    type="button"
+                    onClick={() => handleRunConnectionTest("offline")}
+                    disabled={testState.status === "testing"}
+                    className="pbl-btn-secondary h-9 px-3.5 text-[12px] shrink-0 disabled:opacity-50"
+                  >
+                    <Icon
+                      name={testState.status === "testing" ? "refresh" : "bolt"}
+                      size={13}
+                      className={testState.status === "testing" ? "animate-spin" : ""}
+                    />
+                    {testState.status === "testing"
+                      ? t("settings.testingConnection")
+                      : t("settings.testConnection")}
+                  </button>
+                )}
+              </div>
+              {testState.status === "success" && (
+                <div
+                  role="status"
+                  className="px-3 py-2 rounded-sm bg-ok/10 border border-ok/25 text-[12px] text-ok flex items-center gap-2"
+                >
+                  <Icon name="check" size={13} className="shrink-0" />
+                  <span>
+                    {t("settings.testConnectionSuccess", {
+                      model: testState.result.model,
+                      ms: String(testState.result.latencyMs),
+                    })}
+                  </span>
+                </div>
+              )}
+              {testState.status === "error" && (
+                <div
+                  role="alert"
+                  className="px-3 py-2 rounded-sm bg-danger/10 border border-danger/25 text-[12px] text-danger flex items-start gap-2"
+                >
+                  <Icon name="alert-triangle" size={13} className="shrink-0 mt-0.5" />
+                  <span>{testState.message}</span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {local.mode === "online" && (
+            <div className="space-y-5">
+              <h2 className="text-[14px] font-medium text-txt">
+                {t("settings.providerOnline")}
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label
+                    htmlFor={providerId}
+                    className="text-[12px] text-txt-2 font-medium"
+                  >
+                    {t("settings.provider")}
+                  </label>
+                  <Select
+                    id={providerId}
+                    value={local.provider}
+                    ariaLabel={t("settings.provider")}
+                    onChange={handleProviderChange}
+                    options={[
+                      { value: "openai", label: t("settings.providerOpenAI") },
+                      {
+                        value: "anthropic",
+                        label: t("settings.providerAnthropic"),
+                      },
+                      {
+                        value: "openrouter",
+                        label: t("settings.providerOpenRouter"),
+                      },
+                      { value: "groq", label: t("settings.providerGroq") },
+                      { value: "gemini", label: t("settings.providerGemini") },
+                    ]}
+                    className="!bg-bg-2"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor={modelId}
+                      className="text-[12px] text-txt-2 font-medium"
+                    >
+                      {t("settings.model")}
+                    </label>
+                    {canRefreshCloud && (
+                      <button
+                        type="button"
+                        onClick={handleManualRefreshCloud}
+                        disabled={modelStatus === "loading"}
+                        className="inline-flex items-center gap-1 text-[11px] text-txt-3 hover:text-accent transition-colors disabled:opacity-50 cursor-pointer"
+                      >
+                        <Icon
+                          name="refresh"
+                          size={11}
+                          className={modelStatus === "loading" ? "animate-spin" : ""}
+                        />
+                        <span>{t("settings.refreshModels")}</span>
+                      </button>
+                    )}
+                  </div>
+                  <ModelPicker
+                    id={modelId}
+                    value={local.model}
+                    models={discoveredModels}
+                    onChange={(model) => {
+                      modelsByProviderRef.current[local.provider] = model;
+                      update({ model });
+                    }}
+                    placeholder={t("settings.selectModel")}
+                    customInputPlaceholder={
+                      MODEL_PLACEHOLDERS[local.provider] ||
+                      t("settings.modelPlaceholder")
+                    }
+                    ariaLabel={t("settings.model")}
+                    className="!bg-bg-2"
+                    loading={modelStatus === "loading"}
+                  />
+                  {onListModels && (
+                    <p
+                      className={`text-[11px] flex items-center gap-1.5 ${
+                        modelStatus === "auth-error"
+                          ? "text-danger"
+                          : modelStatus === "error"
+                            ? "text-gold"
+                            : modelStatus === "ready" && modelSource !== "fallback"
+                              ? "text-ok"
+                              : "text-txt-3"
+                      }`}
+                    >
+                      {modelStatus === "loading" && (
+                        <>
+                          <Icon name="refresh" size={11} className="animate-spin shrink-0" />
+                          <span>{t("settings.refreshingModels")}</span>
+                        </>
+                      )}
+                      {modelStatus === "ready" && modelSource !== "fallback" && (
+                        <>
+                          <span className="w-1.5 h-1.5 rounded-full bg-ok shrink-0" />
+                          <span>
+                            {local.apiKey.trim().length >= MIN_API_KEY_LENGTH_FOR_DISCOVERY &&
+                            providerRequiresApiKeyForModels(local.provider)
+                              ? t("settings.modelsStatusKeyValid", {
+                                  count: String(discoveredModels.length),
+                                })
+                              : modelSource === "cache"
+                                ? t("settings.modelsStatusCacheCount", {
+                                    count: String(discoveredModels.length),
+                                  })
+                                : t("settings.modelsStatusApiCount", {
+                                    count: String(discoveredModels.length),
+                                  })}
+                          </span>
+                        </>
+                      )}
+                      {modelStatus === "auth-error" && (
+                        <>
+                          <Icon name="alert-triangle" size={11} className="shrink-0" />
+                          <span>{t("settings.modelsStatusAuthError")}</span>
+                        </>
+                      )}
+                      {modelStatus === "error" && (
+                        <>
+                          <Icon name="alert-triangle" size={11} className="shrink-0" />
+                          <span>{t("settings.modelsStatusFetchError")}</span>
+                        </>
+                      )}
+                      {modelStatus === "idle" &&
+                        providerRequiresApiKeyForModels(local.provider) && (
+                          <span>{t("settings.modelsStatusEnterKey")}</span>
+                        )}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor={apiKeyId}
+                  className="text-[12px] text-txt-2 font-medium"
+                >
+                  {t("settings.apiKey")}
+                </label>
+                <div className="relative">
+                  <input
+                    id={apiKeyId}
+                    type={showApiKey ? "text" : "password"}
+                    value={local.apiKey}
+                    onChange={(e) => update({ apiKey: e.target.value })}
+                    placeholder="sk-..."
+                    className={`${INPUT_CLASS} w-full pr-10 font-mono`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowApiKey((v) => !v)}
+                    aria-label={
+                      showApiKey ? t("a11y.hideApiKey") : t("a11y.showApiKey")
+                    }
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-sm text-txt-3 hover:text-txt hover:bg-bg-3 transition-colors"
+                  >
+                    <Icon name={showApiKey ? "eye-off" : "eye"} size={14} />
+                  </button>
+                </div>
+                {detectedProvider &&
+                  detectedProvider !== local.provider &&
+                  providerLabels[detectedProvider] && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-sm bg-bg-2 border border-accent/40 text-[12px]">
+                      <span className="text-txt-2 flex items-center gap-1.5">
+                        <Icon name="info" size={13} className="text-accent shrink-0" />
+                        {t("settings.detectedProviderHint", {
+                          provider: providerLabels[detectedProvider],
+                        })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleProviderChange(detectedProvider)}
+                        className="text-accent hover:text-accent-2 font-medium underline underline-offset-4 cursor-pointer"
+                      >
+                        {t("settings.switchProviderAction", {
+                          provider: providerLabels[detectedProvider],
+                        })}
+                      </button>
+                    </div>
+                  )}
+                <p className="text-[12px] text-txt-3 flex items-center gap-1.5 mt-0.5">
+                  <Icon name="lock" size={12} className="shrink-0" />
+                  <span>{t("settings.apiKeyPrivacyHint")}</span>
+                </p>
+              </div>
+
+              {onTestConnection && (
+                <div className="pt-2 space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <p className="text-[12px] text-txt-3">
+                      {t("settings.testConnectionHint")}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => handleRunConnectionTest("online")}
+                      disabled={
+                        !local.apiKey.trim() || testState.status === "testing"
+                      }
+                      className="pbl-btn-secondary h-9 px-3.5 text-[12px] shrink-0 disabled:opacity-50"
+                    >
+                      <Icon
+                        name={testState.status === "testing" ? "refresh" : "bolt"}
+                        size={13}
+                        className={testState.status === "testing" ? "animate-spin" : ""}
+                      />
+                      {testState.status === "testing"
+                        ? t("settings.testingConnection")
+                        : t("settings.testConnection")}
+                    </button>
+                  </div>
+
+                  {testState.status === "success" && (
+                    <div
+                      role="status"
+                      className="px-3 py-2 rounded-sm bg-ok/10 border border-ok/25 text-[12px] text-ok flex items-center gap-2"
+                    >
+                      <Icon name="check" size={13} className="shrink-0" />
+                      <span>
+                        {t("settings.testConnectionSuccess", {
+                          model: testState.result.model,
+                          ms: String(testState.result.latencyMs),
+                        })}
+                      </span>
+                    </div>
+                  )}
+
+                  {testState.status === "error" && (
+                    <div
+                      role="alert"
+                      className="px-3 py-2 rounded-sm bg-danger/10 border border-danger/25 text-[12px] text-danger flex items-start gap-2"
+                    >
+                      <Icon name="alert-triangle" size={13} className="shrink-0 mt-0.5" />
+                      <span>{testState.message}</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── Tab 3: Dados e Sobre ── */}
+      {activeTab === "data" && (
+        <div
+          id={`${tabBaseId}-panel-data`}
+          role="tabpanel"
+          aria-labelledby={`${tabBaseId}-tab-data`}
+          className="space-y-8"
+        >
+          {/* Histórico */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 className="text-[14px] font-medium text-txt">
+                {t("settings.historyTitle")}
+              </h2>
+              <p className="text-[13px] text-txt-2 mt-1">
+                {history.length === 0
+                  ? t("settings.emptyHistory")
+                  : t("settings.historySummary", {
+                      count: String(history.length),
+                    })}
+              </p>
+            </div>
+            {history.length > 0 && (
               <button
-                onClick={() => onDeleteHistory(i)}
-                className="text-[12px] text-danger/60 hover:text-danger transition-colors px-2 py-1 shrink-0"
+                type="button"
+                onClick={() => setConfirmClear(true)}
+                className="pbl-btn-danger text-[13px] px-3.5 py-2 shrink-0"
               >
-                <Icon name="x" size={13} />
+                <Icon name="trash" size={14} /> {t("settings.clearHistory")}
+              </button>
+            )}
+          </div>
+
+          {/* Suporte (Desktop) */}
+          {onDownloadLogs && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="max-w-[560px]">
+                <h2 className="text-[14px] font-medium text-txt">
+                  {t("settings.supportTitle")}
+                </h2>
+                <p
+                  className="text-[13px] text-txt-2 leading-relaxed mt-1"
+                  dangerouslySetInnerHTML={{ __html: t("settings.supportDesc") }}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => onDownloadLogs()}
+                className="pbl-btn-secondary text-[13px] px-3.5 py-2 shrink-0 self-start sm:self-center"
+              >
+                <Icon name="download" size={14} /> {t("settings.downloadLog")}
               </button>
             </div>
-          ))}
-        </div>
-      </div>
+          )}
 
-      {/* Seção Sobre */}
-      <div className="bg-bg-2 border border-border rounded p-6 mt-6">
-        <h2 className="text-sm font-semibold mb-4">Sobre</h2>
-        <div className="flex flex-col gap-2.5 text-[13px]">
-          <div className="flex justify-between">
-            <span className="text-txt-2">Versão</span>
-            <span className="text-txt font-medium">v{(globalThis as unknown as Record<string, string>).__APP_VERSION__ ?? "0.2.0"}</span>
+          {/* Sobre */}
+          <div className="space-y-3.5">
+            <h2 className="text-[14px] font-medium text-txt">
+              {t("settings.about")}
+            </h2>
+            <dl className="space-y-2 text-[13px] max-w-[440px]">
+              <div className="flex justify-between">
+                <dt className="text-txt-3">{t("settings.version")}</dt>
+                <dd className="text-txt font-mono tabular-nums">
+                  v{APP_VERSION}
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-txt-3">{t("settings.repository")}</dt>
+                <dd>
+                  <a
+                    href="https://github.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent hover:text-accent-2 underline underline-offset-4"
+                  >
+                    GitHub
+                  </a>
+                </dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-txt-3">{t("settings.platform")}</dt>
+                <dd className="text-txt font-medium">{platform}</dd>
+              </div>
+            </dl>
+            <p className="text-[12px] text-txt-3 leading-relaxed">
+              {t("settings.aboutDescription")}
+            </p>
           </div>
-          <div className="flex justify-between">
-            <span className="text-txt-2">Repositório</span>
-            <a
-              href="https://github.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-accent hover:underline"
+
+          {/* Restaurar padrões */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-7 border-t border-border/45">
+            <div className="max-w-[560px]">
+              <h2 className="text-[14px] font-medium text-danger">
+                {t("settings.dangerZone")}
+              </h2>
+              <p className="text-[13px] text-txt-2 leading-relaxed mt-1">
+                {t("settings.dangerZoneDesc")}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="pbl-btn-danger text-[13px] px-3.5 py-2 shrink-0 self-start sm:self-center"
             >
-              GitHub
-            </a>
-          </div>
-          <div className="flex justify-between items-center">
-            <span className="text-txt-2">Plataforma</span>
-            <span className="text-txt font-medium">{platform}</span>
-          </div>
-          <div className="border-t border-border pt-2.5 mt-1">
-            <span className="text-[11px] text-txt-3">
-              PBL - PROMETHEUS · BRIDGE · LEARN - Sistema adaptativo de conteúdo
-              pedagógico com IA.
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Suporte e Problemas */}
-      <div className="bg-bg-2 border border-border rounded p-6 mt-6">
-        <h2 className="text-sm font-semibold mb-2">Suporte / Log de Erros</h2>
-        <p className="text-[12px] text-txt-2 mb-4">
-          Se o sistema estiver instável ou a IA estiver falhando, você pode enviar o log de erros <strong>de forma anônima</strong> diretamente para nossa equipe. Nenhum dado pessoal é coletado — apenas o log técnico do aplicativo.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          {/* // TODO: Ativar este botão após configurar o Worker da Cloudflare
-          <button
-            onClick={() => onSendLogs?.()}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-sm bg-accent text-white text-[12px] font-medium hover:bg-accent/80 transition-colors"
-          >
-            <Icon name="send" size={15} /> Enviar log anonimamente
-          </button>
-          */}
-          <button
-            onClick={() => onDownloadLogs?.()}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-sm bg-bg border border-border text-txt text-[12px] font-medium hover:bg-bg-3 transition-colors"
-          >
-            <Icon name="download" size={15} /> Baixar log.txt
-          </button>
-        </div>
-      </div>
-
-      {/* Zona de perigo */}
-      <div className="bg-danger/4 border border-danger/20 rounded p-6 mt-6">
-        <h2 className="text-sm font-semibold text-danger mb-2">
-          Zona de perigo
-        </h2>
-        <p className="text-[12px] text-txt-3 mb-4">
-          Restaura todas as configurações, histórico e favoritas ao estado
-          inicial.
-        </p>
-        <button
-          onClick={() => setConfirmReset(true)}
-          className="inline-flex items-center gap-1.5 text-[12px] text-danger border border-danger/20 bg-danger/10 rounded-sm px-3 py-1.5 hover:bg-danger/20 transition-colors"
-        >
-          <Icon name="trash" size={13} /> Resetar tudo
-        </button>
-      </div>
-
-      {/* Modal: confirmar limpeza do histórico */}
-      {confirmClear && (
-        <div
-          className="fixed inset-0 bg-black/70 flex items-center justify-center z-50"
-          onClick={() => setConfirmClear(false)}
-        >
-          <div
-            className="bg-bg-2 border border-border rounded p-7 max-w-sm w-[90%]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="font-bold mb-2.5">Limpar todo o histórico?</h3>
-            <p className="text-txt-2 text-sm mb-5">
-              Tem certeza? Essa ação não pode ser desfeita. Todas as{" "}
-              <strong>{history.length}</strong> adaptações serão removidas.
-            </p>
-            <div className="flex gap-2.5 justify-end">
-              <button
-                onClick={() => setConfirmClear(false)}
-                className="text-[13px] text-txt-2 border border-border rounded-sm px-4 py-2 hover:bg-bg-3 transition-colors"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={() => {
-                  onClearHistory();
-                  setConfirmClear(false);
-                  toast("Histórico limpo com sucesso", "success");
-                }}
-                className="text-[13px] text-danger border border-danger/20 bg-danger/10 rounded-sm px-4 py-2 hover:bg-danger/20 transition-colors"
-              >
-                Limpar tudo
-              </button>
-            </div>
+              <Icon name="trash" size={14} /> {t("settings.resetAll")}
+            </button>
           </div>
         </div>
       )}
 
-      {/* Modal: confirmar reset total */}
-      {confirmReset && (
+      {/* Barra flutuante de alterações não salvas */}
+      {hasUnsavedChanges && (
         <div
-          className="fixed inset-0 bg-black/70 flex items-center justify-center z-50"
-          onClick={() => setConfirmReset(false)}
+          role="status"
+          className="fixed bottom-4 left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-40 bg-bg-2 border border-accent/50 rounded shadow-[0_12px_32px_rgba(0,0,0,0.4)] px-4 py-3 flex items-center justify-between gap-4 sm:min-w-[420px] pbl-popover-in"
         >
-          <div
-            className="bg-bg-2 border border-border rounded p-7 max-w-sm w-[90%]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="font-bold mb-2.5 text-danger">Resetar tudo?</h3>
-            <p className="text-txt-2 text-sm mb-5">
-              Todas as configurações, histórico e favoritas serão apagados
-              permanentemente. O app voltará ao estado de fábrica.
-            </p>
-            <div className="flex gap-2.5 justify-end">
-              <button
-                onClick={() => setConfirmReset(false)}
-                className="text-[13px] text-txt-2 border border-border rounded-sm px-4 py-2 hover:bg-bg-3 transition-colors"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={() => {
-                  const storage = getStorage();
-                  storage.remove("pbl_settings");
-                  storage.remove("pbl_history");
-                  storage.remove("pbl_favorites");
-                  storage.remove("pbl_api_key");
-                  storage.remove("pbl_personas_cache");
-                  // Limpa API key do keychain nativo (desktop) ou sessionStorage (web)
-                  onDeleteApiKey?.();
-                  setConfirmReset(false);
-                  window.location.reload();
-                }}
-                className="text-[13px] text-white bg-danger rounded-sm px-4 py-2 hover:bg-red-600 transition-colors"
-              >
-                Resetar tudo
-              </button>
-            </div>
+          <span className="text-[13px] text-txt font-medium flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-gold shrink-0" />
+            {t("settings.unsavedChanges")}
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={discard}
+              className="pbl-btn-secondary text-[12px] px-3 py-1.5"
+            >
+              {t("settings.discard")}
+            </button>
+            <button
+              type="button"
+              onClick={save}
+              className="pbl-btn-primary text-[12px] px-3.5 py-1.5"
+            >
+              {t("settings.save")}
+            </button>
           </div>
         </div>
       )}
+
+      {/* Modais acessíveis */}
+      <ConfirmDialog
+        open={confirmClear}
+        title={t("settings.clearHistoryConfirm")}
+        description={t("settings.clearHistoryWarning", {
+          count: String(history.length),
+        })}
+        cancelLabel={t("settings.cancel")}
+        confirmLabel={t("settings.clearHistory")}
+        onCancel={() => setConfirmClear(false)}
+        onConfirm={() => {
+          onClearHistory();
+          setConfirmClear(false);
+          toast(t("settings.clearHistorySuccess"), "success");
+        }}
+      />
+
+      <ConfirmDialog
+        open={confirmReset}
+        title={t("settings.resetConfirm")}
+        description={t("settings.resetWarning")}
+        cancelLabel={t("settings.cancel")}
+        confirmLabel={t("settings.resetAll")}
+        onCancel={() => setConfirmReset(false)}
+        onConfirm={() => {
+          const storage = getStorage();
+          storage.remove("pbl_settings");
+          storage.remove("pbl_history");
+          storage.remove("pbl_favorites");
+          storage.remove("pbl_api_key");
+          storage.remove("pbl_personas_cache");
+          clearCachedModels();
+          onDeleteApiKey?.();
+          setConfirmReset(false);
+          window.location.reload();
+        }}
+      />
     </section>
   );
 });

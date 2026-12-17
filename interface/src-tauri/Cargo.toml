@@ -3,6 +3,8 @@ name = "interface"
 version = "0.2.0"
 description = "PBL - PROMETHEUS BRIDGE LEARN Interface"
 authors = ["PBL Team"]
+license = "MIT"
+publish = false
 edition = "2021"
 
 [lib]
@@ -26,7 +28,10 @@ tauri-plugin-store = "2"
 tauri-plugin-dialog = "2.6.0"
 tauri-plugin-log = "2"
 log = "0.4"
-pdf-extract = "0.10"
-zip = "2"
+pdf-extract = "0.12.1"
+zip = "9"
 base64 = "0.22"
 keyring = { version = "3", features = ["sync-secret-service", "apple-native", "windows-native"] }
+
+[dev-dependencies]
+httpmock = "0.7"

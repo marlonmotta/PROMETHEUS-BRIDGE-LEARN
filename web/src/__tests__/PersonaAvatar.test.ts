@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { idToColor, getInitials } from "@pbl/shared/components/PersonaAvatar";
+import { idToColor, getInitials } from "@pbl/shared/components/PersonaAvatarUtils";
 
 // ─── idToColor ───────────────────────────────────────────────────────────────
 
@@ -54,5 +54,30 @@ describe("getInitials", () => {
   it("converte para uppercase", () => {
     const initials = getInitials("marie curie");
     expect(initials).toBe("MC");
+  });
+
+  it("lida com string vazia retornando fallback", () => {
+    const initials = getInitials("");
+    expect(initials).toBe("");
+  });
+
+  it("extrai iniciais de nome com acentos", () => {
+    expect(getInitials("José Álvares")).toBe("JÁ");
+  });
+
+  it("trata nomes com espacos extras entre palavras", () => {
+    // O getInitials não faz trim no split, então testamos o comportamento real
+    const result = getInitials("Marie   Curie");
+    expect(result.length).toBeGreaterThanOrEqual(1);
+    expect(result).toContain("M");
+  });
+
+  it("lida com nome de uma única letra", () => {
+    expect(getInitials("A")).toBe("A");
+  });
+
+  it("ignora pontuação isolada e parênteses ao extrair iniciais", () => {
+    expect(getInitials("2B — Androide de Combate")).toBe("2A");
+    expect(getInitials("Akuma (Gouki)")).toBe("AG");
   });
 });

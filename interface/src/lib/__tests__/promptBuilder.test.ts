@@ -48,12 +48,13 @@ const defaultSettings: Settings = {
   apiKey: "",
   outputLanguage: "pt-BR",
   outputFormat: "free",
+  interfaceLanguage: "pt-BR",
 };
 
 // ── Testes ───────────────────────────────────────────────────────────────────
 
 describe("buildPromptPayload", () => {
-  it("usa o system_prompt da persona", () => {
+  it("usa o system_prompt da persona acompanhado das regras de escopo", () => {
     const result = buildPromptPayload(
       mockPersona,
       "Conteúdo teste",
@@ -61,7 +62,8 @@ describe("buildPromptPayload", () => {
       "simple",
       defaultSettings,
     );
-    expect(result.systemPrompt).toBe("Você é o Goku, um guerreiro Saiyajin.");
+    expect(result.systemPrompt).toContain("Você é o Goku, um guerreiro Saiyajin.");
+    expect(result.systemPrompt).toContain("REGRAS DE ESCOPO E ESTRUTURA");
   });
 
   it("inclui a instrução de reescrita da persona", () => {
@@ -129,7 +131,7 @@ describe("buildPromptPayload", () => {
       prompts: { system_prompt: "Sys prompt", rewrite_instruction: "Rewrite" },
     };
     const result = buildPromptPayload(barePersona, "Conteúdo", "math", "simple", defaultSettings);
-    expect(result.systemPrompt).toBe("Sys prompt");
+    expect(result.systemPrompt).toContain("Sys prompt");
     expect(result.rewriteInstruction).toContain("Rewrite");
     expect(result.rewriteInstruction).toContain("Conteúdo");
   });

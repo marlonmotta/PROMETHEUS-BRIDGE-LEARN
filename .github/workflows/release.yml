@@ -1,17 +1,32 @@
 name: Release
 
-# Dispara apenas ao criar uma tag semântica (v0.2.0, v1.0.0, etc.)
+# Dispara via release-please.yml (workflow_call), ao criar uma tag semantica ou manualmente pela UI
 on:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
   push:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag semantica (ex: v0.3.0)"
+        required: true
+        type: string
 
 concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false  # nunca cancela um release em andamento
+  group: release-${{ inputs.tag || github.ref }}
+  cancel-in-progress: false # nunca cancela um release em andamento
+
+permissions:
+  contents: read
 
 env:
-  NODE_VERSION: "20"
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
 
 jobs:
   # ─────────────────────────────────────────────────────────────────────────
@@ -20,7 +35,8 @@ jobs:
   build-tauri:
     name: Bundle (${{ matrix.platform }})
     permissions:
-      contents: write  # necessário para criar o release no GitHub
+      contents: write # necessario para criar/anexar artefatos no GitHub Release
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -30,26 +46,29 @@ jobs:
           - platform: windows-latest
             args: ""
           - platform: macos-latest
-            args: "--target aarch64-apple-darwin"   # Apple Silicon
+            args: "--target aarch64-apple-darwin" # Apple Silicon
           - platform: macos-latest
-            args: "--target x86_64-apple-darwin"    # Intel Mac
+            args: "--target x86_64-apple-darwin" # Intel Mac
 
     runs-on: ${{ matrix.platform }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .nvmrc
           cache: "npm"
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+      - name: Setup Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          cache: false
+          target: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: Cache Cargo
         uses: actions/cache@v4
@@ -58,68 +77,55 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             interface/src-tauri/target
-          key: cargo-release-${{ runner.os }}-${{ hashFiles('interface/src-tauri/Cargo.lock') }}
+          key: cargo-release-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'interface/src-tauri/Cargo.lock') }}
           restore-keys: cargo-release-${{ runner.os }}-
 
-      # Deps de sistema necessárias para o Tauri no Linux
+      # Deps de sistema necessarias para o Tauri no Linux (com retries e timeouts)
       - name: Install Linux system deps
         if: matrix.platform == 'ubuntu-22.04'
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libgtk-3-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            patchelf
+        timeout-minutes: 12
+        run: >-
+          bash .github/scripts/apt-install.sh
+          libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev
+          librsvg2-dev libdbus-1-dev libsecret-1-dev patchelf
 
       # @tauri-apps/cli usa optional deps platform-specific para native bindings.
       # npm ci tem bug (#4828) que pode pular esses bindings em monorepos.
-      # Solução: npm install limpo garante resolução correta em todas as plataformas.
       - name: Install npm dependencies
         shell: bash
         run: |
           rm -rf node_modules package-lock.json
           npm install
 
-      # Sincroniza versão do package.json → tauri.conf.json antes do bundle
+      # Sincroniza versao do package.json -> tauri.conf.json antes do bundle
       - name: Sync version to tauri.conf.json
         run: node interface/scripts/sync-version.mjs
 
-      # Ação oficial do Tauri que compila o frontend e gera o instalador (.exe / .dmg / .AppImage)
+      # Compila o frontend e gera os instaladores (.exe / .msi / .dmg / .AppImage / .deb)
       - name: Build Tauri app
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Chave de assinatura (obrigatória para auto-updater seguro)
-          # Configurar em Settings > Secrets and Variables > Actions
+          # Embute o runtime C no binario Windows para dispensar instalacao previa do VC++ Redistributable
+          RUSTFLAGS: ${{ matrix.platform == 'windows-latest' && '-C target-feature=+crt-static' || '' }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "PBL ${{ github.ref_name }}"
+          tagName: ${{ inputs.tag || github.ref_name }}
+          releaseName: "PBL ${{ inputs.tag || github.ref_name }}"
           releaseBody: |
-            ## PROMETHEUS · BRIDGE · LEARN ${{ github.ref_name }}
+            ## PROMETHEUS · BRIDGE · LEARN ${{ inputs.tag || github.ref_name }}
 
-            Veja o [CHANGELOG](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) para detalhes das mudanças.
+            Veja o [CHANGELOG](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md) para detalhes das mudancas.
 
             ### Download
             - **Windows**: baixe o arquivo `.exe` (instalador) ou `.msi`
             - **macOS**: baixe o arquivo `.dmg`
             - **Linux**: baixe o arquivo `.AppImage` ou `.deb`
 
-            ### Atualização automática
-            Se você já tem o PBL instalado, a atualização será notificada automaticamente na próxima vez que o app for aberto.
-          releaseDraft: true      # Cria como draft — você revisa e publica manualmente
+            ### Atualizacao automatica
+            Se voce ja tem o PBL instalado, a atualizacao sera notificada automaticamente na proxima vez que o app for aberto.
+          releaseDraft: true
           prerelease: false
           projectPath: ./interface
           args: ${{ matrix.args }}
-
-  # ─────────────────────────────────────────────────────────────────────────
-  # Job 2: Deploy Web (Vercel) — desativado até configurar secrets Vercel
-  # Para reativar: adicionar VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID
-  # nos GitHub Secrets e descomentar o job abaixo.
-  # ─────────────────────────────────────────────────────────────────────────
-  # deploy-web:
-  #   name: Deploy Web (Vercel Production)
-  #   ...

@@ -9,8 +9,45 @@
  * - Constantes em `UPPER_SNAKE_CASE`
  * - Tipos/Interfaces em `PascalCase`
  * - Chaves de objetos em `camelCase` ou slugs (`kebab-case` para IDs)
- * - Labels exibidos ao usuário em Português do Brasil
+ * - Labels exibidos ao usuário são resolvidos via i18n
  */
+import { type TranslationKey } from "./i18n/types";
+
+declare const __APP_VERSION__: string | undefined;
+
+/** Versão da aplicação injetada pelo Vite (`define.__APP_VERSION__`) */
+export const APP_VERSION: string =
+  typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.2.0";
+
+/** Tipo da função de tradução (evita dependência circular com i18n) */
+export type TFunction = (key: TranslationKey, params?: Record<string, string | number>) => string;
+
+/**
+ * Slugs das disciplinas disponíveis no sistema.
+ * Novas disciplinas devem ser adicionadas aqui E nos arquivos i18n.
+ */
+export const SUBJECT_KEYS = [
+  "math",
+  "portuguese",
+  "science",
+  "physics",
+  "chemistry",
+  "biology",
+  "history",
+  "geography",
+] as const;
+
+/**
+ * Retorna o mapa de disciplinas com labels traduzidos.
+ * @param t - Função de tradução do i18n
+ */
+export function getSubjects(t: TFunction): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const key of SUBJECT_KEYS) {
+    map[key] = t(`constants.subjects.${key}` as TranslationKey);
+  }
+  return map;
+}
 
 /**
  * Endpoint do Cloudflare Worker para envio anônimo de logs de erro.
@@ -26,6 +63,7 @@ export const LOG_REPORT_ENDPOINT = "https://pbl-log-reporter.YOUR_SUBDOMAIN.work
  *
  * Novas disciplinas devem ser adicionadas **somente aqui** -
  * todos os componentes referenciam este mapa.
+ * @deprecated Use `getSubjects(t)` para labels traduzidos.
  */
 export const SUBJECTS: Record<string, string> = {
   math: "Matemática",
@@ -39,8 +77,24 @@ export const SUBJECTS: Record<string, string> = {
 };
 
 /**
- * Níveis de dificuldade para adaptação do conteúdo.
- * Utiliza a nomenclatura "Rank" para gamificação da experiência do aluno.
+ * Slugs de dificuldade para adaptação do conteúdo.
+ */
+export const DIFFICULTY_KEYS = ["simple", "moderate", "advanced"] as const;
+
+/**
+ * Retorna o mapa de dificuldades com labels traduzidos.
+ */
+export function getDifficulties(t: TFunction): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const key of DIFFICULTY_KEYS) {
+    map[key] = t(`constants.difficulties.${key}` as TranslationKey);
+  }
+  return map;
+}
+
+/**
+ * Mapa estático de dificuldades (fallback PT-BR).
+ * @deprecated Use `getDifficulties(t)` para labels traduzidos.
  */
 export const DIFFICULTIES: Record<string, string> = {
   simple: "Rank D - Simples",
@@ -57,15 +111,15 @@ export const DIFFICULTIES: Record<string, string> = {
  */
 export const MODEL_PLACEHOLDERS: Record<string, string> = {
   openai: "gpt-5.4",
-  anthropic: "claude-sonnet-4.6",
+  anthropic: "claude-sonnet-4-6",
   openrouter: "anthropic/claude-sonnet-4.6",
   groq: "llama-3.3-70b-versatile",
   gemini: "gemini-2.5-flash",
 };
 
 /**
- * Modelos disponíveis agrupados por provedor.
- * Utilizado para preencher o <select> de seleção na tela de configurações.
+ * Modelos disponíveis agrupados por provedor (fallback local).
+ * Utilizado quando ainda não há API key configurada ou sem conexão à internet.
  *
  * ⚠️ ATUALIZADO EM: 06/04/2026
  * Fonte: Documentação oficial de cada provedor + pesquisa web.
@@ -79,9 +133,9 @@ export const AVAILABLE_MODELS: Record<string, { id: string; name: string }[]> = 
     { id: "custom_other", name: "Outro (Digitar manualmente)" },
   ],
   anthropic: [
-    { id: "claude-opus-4.6", name: "Claude Opus 4.6 (Flagship — Raciocínio Forte)" },
-    { id: "claude-sonnet-4.6", name: "Claude Sonnet 4.6 (Recomendado — Equilibrado)" },
-    { id: "claude-haiku-4.5", name: "Claude Haiku 4.5 (Rápido/Barato)" },
+    { id: "claude-opus-4-6", name: "Claude Opus 4.6 (Flagship — Raciocínio Forte)" },
+    { id: "claude-sonnet-4-6", name: "Claude Sonnet 4.6 (Recomendado — Equilibrado)" },
+    { id: "claude-haiku-4-5", name: "Claude Haiku 4.5 (Rápido/Barato)" },
     { id: "custom_other", name: "Outro (Digitar manualmente)" },
   ],
   openrouter: [
@@ -100,9 +154,10 @@ export const AVAILABLE_MODELS: Record<string, { id: string; name: string }[]> = 
     { id: "custom_other", name: "Outro (Digitar manualmente)" },
   ],
   gemini: [
-    { id: "gemini-3.1-pro", name: "Gemini 3.1 Pro (Flagship — Raciocínio)" },
-    { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro (Robusto/Estável)" },
     { id: "gemini-2.5-flash", name: "Gemini 2.5 Flash (Recomendado — Rápido)" },
+    { id: "gemini-2.5-flash-lite", name: "Gemini 2.5 Flash-Lite (Ultra-Leve)" },
+    { id: "gemini-2.5-pro", name: "Gemini 2.5 Pro (Robusto/Estável)" },
+    { id: "gemini-3.1-pro", name: "Gemini 3.1 Pro (Flagship — Raciocínio)" },
     { id: "custom_other", name: "Outro (Digitar manualmente)" },
   ],
 };
@@ -113,13 +168,30 @@ export const AVAILABLE_MODELS: Record<string, { id: string; name: string }[]> = 
  */
 export const OUTPUT_LANGUAGES: Record<string, string> = {
   "pt-BR": "Português (BR)",
-  en: "Inglês",
-  es: "Espanhol",
+  en: "English",
+  es: "Español",
+  fr: "Français",
 };
 
 /**
- * Formatos de saída disponíveis para o conteúdo adaptado.
- * Define a estrutura do texto gerado pela IA (prova, resumo, etc.).
+ * Slugs dos formatos de saída.
+ */
+export const FORMAT_KEYS = ["free", "exam", "summary", "exercises", "lesson_plan"] as const;
+
+/**
+ * Retorna o mapa de formatos com labels traduzidos.
+ */
+export function getOutputFormats(t: TFunction): Record<string, string> {
+  const map: Record<string, string> = {};
+  for (const key of FORMAT_KEYS) {
+    map[key] = t(`constants.outputFormats.${key}` as TranslationKey);
+  }
+  return map;
+}
+
+/**
+ * Mapa estático de formatos (fallback PT-BR).
+ * @deprecated Use `getOutputFormats(t)` para labels traduzidos.
  */
 export const OUTPUT_FORMATS: Record<string, string> = {
   free: "Livre (padrão)",
@@ -139,6 +211,37 @@ export type View =
   | "history"
   | "manager"
   | "settings";
+
+/** Tema visual da interface */
+export type ThemeMode = "dark" | "light" | "system";
+
+/** Resolve "system" para "light" ou "dark" usando prefers-color-scheme */
+export function resolveTheme(theme: ThemeMode = "dark"): "dark" | "light" {
+  if (theme === "system") {
+    if (
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-color-scheme: light)").matches
+    ) {
+      return "light";
+    }
+    return "dark";
+  }
+  return theme === "light" ? "light" : "dark";
+}
+
+/** Aplica o tema no elemento raiz do documento e atualiza theme-color */
+export function applyTheme(theme: ThemeMode = "dark"): "dark" | "light" {
+  const resolved = resolveTheme(theme);
+  if (typeof document !== "undefined") {
+    document.documentElement.dataset.theme = resolved;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute("content", resolved === "light" ? "#f6f5f1" : "#181817");
+    }
+  }
+  return resolved;
+}
 
 /**
  * Estrutura de uma Persona no sistema PBL.
@@ -167,6 +270,20 @@ export interface Persona {
     universe: string;
     /** Papel/função no universo (ex: "Mestre Ninja Lendário") */
     role: string;
+    /** Traços de personalidade (ex: "engraçado durante batalhas") */
+    personality_traits?: string[];
+  };
+  /** Como a persona fala */
+  voice?: {
+    tone?: string;
+    catchphrases?: string[];
+  };
+  /** Ponte entre conceitos escolares e o universo da persona */
+  cognitive_bridge?: {
+    metaphor_map?: {
+      school_concept?: string;
+      persona_equivalent?: string;
+    }[];
   };
   /** Configurações pedagógicas opcionais */
   pedagogy?: {
@@ -213,6 +330,10 @@ export interface Settings {
   outputLanguage: string;
   /** Formato de saída do conteúdo */
   outputFormat: string;
+  /** Idioma da interface do usuário (ex: "pt-BR", "en", "es") */
+  interfaceLanguage: string;
+  /** Tema visual da interface: escuro, claro ou automático do sistema */
+  theme?: ThemeMode;
 }
 
 /**
@@ -222,8 +343,12 @@ export interface Settings {
 export interface HistoryItem {
   /** Nome da persona utilizada */
   persona: string;
-  /** Disciplina selecionada (label em PT-BR) */
+  /** ID da persona utilizada (para restaurar ao carregar do histórico) */
+  personaId?: string;
+  /** Disciplina selecionada (label legível) */
   subject: string;
+  /** Slug da disciplina selecionada (ex: "math") */
+  subjectKey?: string;
   /** Conteúdo original do professor */
   content: string;
   /** Resultado gerado pela IA */
@@ -245,4 +370,6 @@ export const DEFAULT_SETTINGS: Settings = {
   apiKey: "",
   outputLanguage: "pt-BR",
   outputFormat: "free",
+  interfaceLanguage: "pt-BR",
+  theme: "dark",
 };

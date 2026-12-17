@@ -1,0 +1,7 @@
+npm run validate:personas
+npm run typecheck:shared
+npm run typecheck
+
+if command -v cargo >/dev/null 2>&1; then
+  cargo fmt --manifest-path interface/src-tauri/Cargo.toml -- --check
+fi

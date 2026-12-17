@@ -4,11 +4,8 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-
-// Landing e About são componentes de apresentação
-// Testamos renderização e presença de elementos chave
 
 describe("Landing", () => {
   it("renderiza a página de landing sem erro", async () => {
@@ -34,6 +31,29 @@ describe("Landing", () => {
     );
     expect(appLink).toBeTruthy();
   });
+
+  it("contém headline principal com o nome do projeto", async () => {
+    const { default: Landing } = await import("../pages/Landing");
+    render(
+      <MemoryRouter>
+        <Landing />
+      </MemoryRouter>,
+    );
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toBeInTheDocument();
+    expect(heading.textContent?.length).toBeGreaterThan(0);
+  });
+
+  it("contém chamada para ação de acessar o app", async () => {
+    const { default: Landing } = await import("../pages/Landing");
+    render(
+      <MemoryRouter>
+        <Landing />
+      </MemoryRouter>,
+    );
+    const ctaButtons = screen.getAllByRole("link", { name: /acessar|começar|experimentar/i });
+    expect(ctaButtons.length).toBeGreaterThan(0);
+  });
 });
 
 describe("About", () => {
@@ -45,5 +65,30 @@ describe("About", () => {
       </MemoryRouter>,
     );
     expect(container.innerHTML.length).toBeGreaterThan(0);
+  });
+
+  it("contém título da página", async () => {
+    const { default: About } = await import("../pages/About");
+    render(
+      <MemoryRouter>
+        <About />
+      </MemoryRouter>,
+    );
+    const heading = screen.getByRole("heading", { level: 1 });
+    expect(heading).toBeInTheDocument();
+  });
+
+  it("contém link para o GitHub do projeto", async () => {
+    const { default: About } = await import("../pages/About");
+    render(
+      <MemoryRouter>
+        <About />
+      </MemoryRouter>,
+    );
+    const links = screen.getAllByRole("link");
+    const githubLink = links.find(
+      (link) => link.getAttribute("href")?.includes("github.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN"),
+    );
+    expect(githubLink).toBeTruthy();
   });
 });

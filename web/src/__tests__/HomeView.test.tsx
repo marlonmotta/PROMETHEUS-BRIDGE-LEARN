@@ -19,6 +19,7 @@ const defaultSettings: Settings = {
   outputLanguage: "pt-BR",
   ollamaModel: "",
   ollamaUrl: "http://localhost:11434",
+  interfaceLanguage: "pt-BR",
 };
 
 const historyItem: HistoryItem = {
@@ -52,13 +53,14 @@ describe("HomeView", () => {
   it("exibe a contagem correta de personas no stat card", () => {
     renderHome({ personaCount: 64 });
     expect(screen.getByText("64")).toBeInTheDocument();
-    expect(screen.getByText("Personas disponíveis")).toBeInTheDocument();
+    expect(screen.getByText("Personagens disponíveis")).toBeInTheDocument();
   });
 
-  it("exibe zero adaptações salvas quando histórico está vazio", () => {
+  it("exibe zero adaptações salvas quando histórico está vazio e mostra guia de 3 passos", () => {
     renderHome({ history: [] });
     expect(screen.getByText("0")).toBeInTheDocument();
-    expect(screen.getByText("Adaptações salvas")).toBeInTheDocument();
+    expect(screen.getByText("Atividades salvas")).toBeInTheDocument();
+    expect(screen.getByText(/Como funciona em 3 passos simples/i)).toBeInTheDocument();
   });
 
   it("exibe a contagem correta de adaptações salvas", () => {

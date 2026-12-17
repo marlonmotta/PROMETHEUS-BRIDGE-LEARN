@@ -9,9 +9,12 @@
  * - Export: Blob + download link
  */
 
-import type { Persona } from "@pbl/shared/constants";
-import type { IAppService, AIRequest } from "./types";
-import { downloadBlob } from "./web-exporters";
+import { MODEL_PLACEHOLDERS, type Persona } from "@pbl/shared/constants";
+import type { ConnectionTestResult, ProviderModel } from "@pbl/shared/models";
+import type { IAppService, AIRequest, TestConnectionRequest } from "./types";
+import { downloadBlob } from "./download-blob";
+import { textToHtml } from "@pbl/shared/export";
+import { t as tStandalone, getLocale } from "@pbl/shared/i18n";
 
 const GITHUB_RAW_DIRECT =
   "https://raw.githubusercontent.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/main/personas";
@@ -28,6 +31,15 @@ const AI_ENDPOINTS: Record<string, string> = {
   gemini: "https://generativelanguage.googleapis.com/v1beta/models/",
   openrouter: "https://openrouter.ai/api/v1/chat/completions",
   groq: "https://api.groq.com/openai/v1/chat/completions",
+};
+
+/** Endpoints oficiais de listagem de modelos por provedor */
+const MODEL_LIST_ENDPOINTS: Record<string, string> = {
+  openai: "https://api.openai.com/v1/models",
+  anthropic: "https://api.anthropic.com/v1/models?limit=100",
+  gemini: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=100",
+  openrouter: "https://openrouter.ai/api/v1/models",
+  groq: "https://api.groq.com/openai/v1/models",
 };
 
 /** MIME types por formato de exportação */
@@ -101,21 +113,25 @@ export class WebAdapter implements IAppService {
           }
         }
       } catch (e) {
-        console.warn("[PBL] Cache de personas corrompido:", e);
+        console.warn(tStandalone("dev.cacheCorrupted", getLocale()), e);
       }
 
-      // Atualiza cache com timestamp
-      localStorage.setItem("pbl_personas_cache", JSON.stringify(personas));
-      localStorage.setItem("pbl_personas_cache_ts", String(Date.now()));
+      // Atualiza cache com timestamp (protegido contra QuotaExceededError)
+      try {
+        localStorage.setItem("pbl_personas_cache", JSON.stringify(personas));
+        localStorage.setItem("pbl_personas_cache_ts", String(Date.now()));
+      } catch (e) {
+        console.warn(tStandalone("dev.saveCacheFailed", getLocale()), e);
+      }
       return personas;
     } catch (e) {
-      console.warn("[PBL] Falha ao carregar personas remotas, usando cache:", e);
+      console.warn(tStandalone("dev.remoteLoadFailed", getLocale()), e);
       // Offline: tenta cache (mesmo expirado, como fallback)
       try {
         const cached = localStorage.getItem("pbl_personas_cache");
         return cached ? JSON.parse(cached) : [];
       } catch (e) {
-        console.warn("[PBL] Falha ao ler cache offline:", e);
+        console.warn(tStandalone("dev.offlineCacheReadFailed", getLocale()), e);
         return [];
       }
     }
@@ -148,28 +164,32 @@ export class WebAdapter implements IAppService {
         localStorage.setItem("pbl_personas_cache", JSON.stringify(filtered));
       }
     } catch (e) {
-      console.warn("[PBL] Falha ao deletar persona do cache:", e);
+      console.warn(tStandalone("dev.deleteCacheFailed", getLocale()), e);
     }
   }
 
   async addPersonaFromJson(jsonStr: string): Promise<Persona> {
     // Limite de tamanho: 100KB por persona para prevenir DoS (paridade com Rust backend)
     if (jsonStr.length > 100_000) {
-      throw new Error("JSON da persona excede o limite de 100KB");
+      throw new Error(tStandalone("errors.personaSizeLimit", getLocale()));
     }
     const persona: Persona = JSON.parse(jsonStr);
     if (!persona?.meta?.id || !persona?.meta?.display_name) {
-      throw new Error(
-        "Persona inválida: meta.id e meta.display_name são obrigatórios",
-      );
+      throw new Error(tStandalone("errors.personaInvalid", getLocale()));
     }
     try {
       const cached = localStorage.getItem("pbl_personas_cache");
       const personas: Persona[] = cached ? JSON.parse(cached) : [];
-      personas.push({ ...persona, _source: "local" });
+      const idx = personas.findIndex((p) => p.meta?.id === persona.meta.id);
+      const entry: Persona = { ...persona, _source: "local" };
+      if (idx >= 0) {
+        personas[idx] = entry;
+      } else {
+        personas.push(entry);
+      }
       localStorage.setItem("pbl_personas_cache", JSON.stringify(personas));
     } catch (e) {
-      console.warn("[PBL] Falha ao salvar persona no cache:", e);
+      console.warn(tStandalone("dev.saveCacheFailed", getLocale()), e);
     }
     return persona;
   }
@@ -193,7 +213,9 @@ export class WebAdapter implements IAppService {
     const elapsed = now - last;
     if (elapsed < WebAdapter.MIN_INVOKE_INTERVAL) {
       throw new Error(
-        `Aguarde ${Math.ceil((WebAdapter.MIN_INVOKE_INTERVAL - elapsed) / 1000)}s antes de gerar novamente.`,
+        tStandalone("errors.rateLimitSeconds", getLocale(), {
+          seconds: Math.ceil((WebAdapter.MIN_INVOKE_INTERVAL - elapsed) / 1000),
+        }),
       );
     }
     localStorage.setItem(WebAdapter.RATE_LIMIT_KEY, String(now));
@@ -201,9 +223,15 @@ export class WebAdapter implements IAppService {
     const { provider, apiKey, model, systemPrompt, userContent } = params;
 
     if (provider === "ollama") {
-      throw new Error(
-        "Ollama não é suportado na versão web. Use o modo online ou manual.",
-      );
+      throw new Error(tStandalone("errors.ollamaNotSupported", getLocale()));
+    }
+
+    if (!AI_ENDPOINTS[provider]) {
+      throw new Error(`Provedor desconhecido: ${provider}`);
+    }
+
+    if (!apiKey.trim()) {
+      throw new Error(`API key ausente para ${provider}`);
     }
 
     // Gemini tem API diferente
@@ -243,27 +271,49 @@ export class WebAdapter implements IAppService {
       }),
     }).catch((err) => {
       if (err instanceof DOMException && err.name === "TimeoutError") {
-        throw new Error(
-          `Timeout: o provedor ${provider} não respondeu em 60 segundos. Tente novamente.`,
-        );
+        throw new Error(tStandalone("errors.timeoutProvider", getLocale(), { provider }));
       }
       if (err instanceof TypeError) {
-        throw new Error(
-          `Não foi possível conectar ao provedor ${provider}. ` +
-            `Isso pode ser causado por bloqueio de CORS no navegador. ` +
-            `Tente usar o modo manual ou a versão desktop.`,
-        );
+        throw new Error(tStandalone("errors.corsError", getLocale()));
       }
       throw err;
     });
 
     if (!resp.ok) {
       const err = await resp.text();
-      throw new Error(`Erro ${resp.status}: ${err}`);
+      throw new Error(this.formatProviderHttpError(resp.status, provider, err));
     }
 
     const data = await resp.json();
     return data.choices?.[0]?.message?.content || "";
+  }
+
+  private formatProviderHttpError(
+    status: number,
+    provider: string,
+    body: string,
+  ): string {
+    const lower = body.toLowerCase();
+    if (status === 401 || status === 403) {
+      return `Erro ${status} (${provider}): API key inválida ou sem permissão.`;
+    }
+    if (status === 404) {
+      return `Erro 404 (${provider}): modelo não encontrado ou indisponível para sua conta.`;
+    }
+    if (status === 429) {
+      if (
+        lower.includes("limit: 0") ||
+        lower.includes("limit:0") ||
+        lower.includes("free_tier")
+      ) {
+        return `Erro 429 (${provider}): este modelo não tem cota gratuita ativa na sua conta. Tente um modelo mais leve (ex.: gemini-2.5-flash) ou ative o faturamento.`;
+      }
+      return `Erro 429 (${provider}): limite de requisições ou cota excedido. Aguarde cerca de 1 minuto ou escolha um modelo mais leve (ex.: flash/mini).`;
+    }
+    if (status >= 500 && status <= 504) {
+      return `Erro ${status} (${provider}): serviço temporariamente indisponível. Tente novamente em instantes.`;
+    }
+    return `Erro ${status} (${provider}): ${body}`;
   }
 
   private async callAnthropic(
@@ -287,9 +337,19 @@ export class WebAdapter implements IAppService {
         system: systemPrompt,
         messages: [{ role: "user", content: userContent }],
       }),
+    }).catch((err) => {
+      if (err instanceof DOMException && err.name === "TimeoutError") {
+        throw new Error(tStandalone("errors.timeoutProvider", getLocale(), { provider: "anthropic" }));
+      }
+      if (err instanceof TypeError) {
+        throw new Error(tStandalone("errors.corsError", getLocale()));
+      }
+      throw err;
     });
     if (!resp.ok) {
-      throw new Error(`Anthropic ${resp.status}: ${await resp.text()}`);
+      throw new Error(
+        this.formatProviderHttpError(resp.status, "Anthropic", await resp.text()),
+      );
     }
     const data = await resp.json();
     return data.content?.[0]?.text || "";
@@ -301,7 +361,7 @@ export class WebAdapter implements IAppService {
     systemPrompt: string,
     userContent: string,
   ): Promise<string> {
-    const url = `${AI_ENDPOINTS.gemini}${model}:generateContent`;
+    const url = `${AI_ENDPOINTS.gemini}${encodeURIComponent(model)}:generateContent`;
     const resp = await fetch(url, {
       method: "POST",
       signal: AbortSignal.timeout(WebAdapter.AI_TIMEOUT_MS),
@@ -313,12 +373,28 @@ export class WebAdapter implements IAppService {
         system_instruction: { parts: [{ text: systemPrompt }] },
         contents: [{ parts: [{ text: userContent }] }],
       }),
+    }).catch((err) => {
+      if (err instanceof DOMException && err.name === "TimeoutError") {
+        throw new Error(tStandalone("errors.timeoutProvider", getLocale(), { provider: "gemini" }));
+      }
+      if (err instanceof TypeError) {
+        throw new Error(tStandalone("errors.corsError", getLocale()));
+      }
+      throw err;
     });
     if (!resp.ok) {
-      throw new Error(`Gemini ${resp.status}: ${await resp.text()}`);
+      throw new Error(
+        this.formatProviderHttpError(resp.status, "Gemini", await resp.text()),
+      );
     }
     const data = await resp.json();
-    return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const parts: Array<{ text?: string; thought?: boolean }> =
+      data.candidates?.[0]?.content?.parts || [];
+    const visibleText = parts
+      .filter((p) => !p.thought && typeof p.text === "string")
+      .map((p) => p.text)
+      .join("");
+    return visibleText || parts[0]?.text || "";
   }
 
   async checkOllama(): Promise<boolean> {
@@ -326,18 +402,324 @@ export class WebAdapter implements IAppService {
     return false;
   }
 
+  /** Timeout para listagem e teste de conexão (15 segundos) */
+  private static readonly MODEL_LIST_TIMEOUT_MS = 10_000;
+  private static readonly TEST_CONNECTION_TIMEOUT_MS = 15_000;
+
+  async testConnection(
+    params: TestConnectionRequest,
+  ): Promise<ConnectionTestResult> {
+    const { mode, provider, apiKey, model } = params;
+    if (mode === "offline" || provider === "ollama") {
+      throw new Error(tStandalone("errors.ollamaNotSupported", getLocale()));
+    }
+
+    const trimmedKey = apiKey.trim();
+    if (!trimmedKey) {
+      throw new Error("Informe uma API key antes de testar a conexão.");
+    }
+
+    const effectiveModel =
+      model.trim() || MODEL_PLACEHOLDERS[provider] || "gpt-5.4";
+    const pingPrompt = "Reply with only: OK";
+    const start = Date.now();
+
+    if (provider === "gemini") {
+      const url = `${AI_ENDPOINTS.gemini}${encodeURIComponent(effectiveModel)}:generateContent`;
+      const resp = await fetch(url, {
+        method: "POST",
+        signal: AbortSignal.timeout(WebAdapter.TEST_CONNECTION_TIMEOUT_MS),
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": trimmedKey,
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: pingPrompt }] }],
+          generationConfig: { maxOutputTokens: 256 },
+        }),
+      }).catch((err) => {
+        if (err instanceof DOMException && err.name === "TimeoutError") {
+          throw new Error(
+            tStandalone("errors.timeoutProvider", getLocale(), {
+              provider: "gemini",
+            }),
+          );
+        }
+        if (err instanceof TypeError) {
+          throw new Error(tStandalone("errors.corsError", getLocale()));
+        }
+        throw err;
+      });
+      if (!resp.ok) {
+        throw new Error(
+          this.formatProviderHttpError(resp.status, "Gemini", await resp.text()),
+        );
+      }
+      return { ok: true, latencyMs: Date.now() - start, model: effectiveModel };
+    }
+
+    if (provider === "anthropic") {
+      const resp = await fetch(AI_ENDPOINTS.anthropic, {
+        method: "POST",
+        signal: AbortSignal.timeout(WebAdapter.TEST_CONNECTION_TIMEOUT_MS),
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": trimmedKey,
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true",
+        },
+        body: JSON.stringify({
+          model: effectiveModel,
+          max_tokens: 16,
+          messages: [{ role: "user", content: pingPrompt }],
+        }),
+      }).catch((err) => {
+        if (err instanceof DOMException && err.name === "TimeoutError") {
+          throw new Error(
+            tStandalone("errors.timeoutProvider", getLocale(), {
+              provider: "anthropic",
+            }),
+          );
+        }
+        if (err instanceof TypeError) {
+          throw new Error(tStandalone("errors.corsError", getLocale()));
+        }
+        throw err;
+      });
+      if (!resp.ok) {
+        throw new Error(
+          this.formatProviderHttpError(
+            resp.status,
+            "Anthropic",
+            await resp.text(),
+          ),
+        );
+      }
+      return { ok: true, latencyMs: Date.now() - start, model: effectiveModel };
+    }
+
+    const endpoint = AI_ENDPOINTS[provider];
+    if (!endpoint) throw new Error(`Provedor desconhecido: ${provider}`);
+
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${trimmedKey}`,
+    };
+    if (provider === "openrouter") {
+      headers["HTTP-Referer"] = window.location.origin;
+    }
+
+    const resp = await fetch(endpoint, {
+      method: "POST",
+      signal: AbortSignal.timeout(WebAdapter.TEST_CONNECTION_TIMEOUT_MS),
+      headers,
+      body: JSON.stringify({
+        model: effectiveModel,
+        messages: [{ role: "user", content: pingPrompt }],
+      }),
+    }).catch((err) => {
+      if (err instanceof DOMException && err.name === "TimeoutError") {
+        throw new Error(
+          tStandalone("errors.timeoutProvider", getLocale(), { provider }),
+        );
+      }
+      if (err instanceof TypeError) {
+        throw new Error(tStandalone("errors.corsError", getLocale()));
+      }
+      throw err;
+    });
+    if (!resp.ok) {
+      throw new Error(
+        this.formatProviderHttpError(resp.status, provider, await resp.text()),
+      );
+    }
+    return { ok: true, latencyMs: Date.now() - start, model: effectiveModel };
+  }
+
+  async listModels(
+    provider: string,
+    apiKey: string,
+    _ollamaUrl?: string,
+  ): Promise<ProviderModel[]> {
+    if (provider === "ollama") {
+      return [];
+    }
+
+    const endpoint = MODEL_LIST_ENDPOINTS[provider];
+    if (!endpoint) {
+      throw new Error(`Provedor desconhecido: ${provider}`);
+    }
+
+    const trimmedKey = apiKey.trim();
+    if (provider !== "openrouter" && !trimmedKey) {
+      throw new Error(`AUTH_ERROR: API key ausente para ${provider}`);
+    }
+
+    const headers: Record<string, string> = {};
+    if (provider === "gemini") {
+      headers["x-goog-api-key"] = trimmedKey;
+    } else if (provider === "anthropic") {
+      headers["x-api-key"] = trimmedKey;
+      headers["anthropic-version"] = "2023-06-01";
+      headers["anthropic-dangerous-direct-browser-access"] = "true";
+    } else if (provider === "openrouter") {
+      if (trimmedKey) headers["Authorization"] = `Bearer ${trimmedKey}`;
+    } else {
+      headers["Authorization"] = `Bearer ${trimmedKey}`;
+    }
+
+    const resp = await fetch(endpoint, {
+      method: "GET",
+      headers,
+      signal: AbortSignal.timeout(WebAdapter.MODEL_LIST_TIMEOUT_MS),
+    }).catch((err) => {
+      if (err instanceof DOMException && err.name === "TimeoutError") {
+        throw new Error(
+          tStandalone("errors.timeoutProvider", getLocale(), { provider }),
+        );
+      }
+      if (err instanceof TypeError) {
+        throw new Error(tStandalone("errors.corsError", getLocale()));
+      }
+      throw err;
+    });
+
+    if (resp.status === 401 || resp.status === 403) {
+      throw new Error(`AUTH_ERROR: HTTP ${resp.status} do ${provider}`);
+    }
+    if (!resp.ok) {
+      throw new Error(`Erro ${resp.status} do ${provider}`);
+    }
+
+    const data = await resp.json();
+
+    if (provider === "gemini") {
+      const models = Array.isArray(data?.models) ? data.models : [];
+      return models
+        .filter(
+          (m: { supportedGenerationMethods?: unknown }) =>
+            Array.isArray(m?.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes("generateContent"),
+        )
+        .map((m: { name?: string; displayName?: string; inputTokenLimit?: number }) => {
+          const rawName = String(m.name || "");
+          const id = rawName.startsWith("models/") ? rawName.slice(7) : rawName;
+          return {
+            id,
+            name: m.displayName?.trim() || id,
+            provider: "gemini",
+            contextWindow:
+              typeof m.inputTokenLimit === "number" ? m.inputTokenLimit : undefined,
+          } satisfies ProviderModel;
+        })
+        .filter((m: ProviderModel) => Boolean(m.id));
+    }
+
+    if (provider === "anthropic") {
+      const models = Array.isArray(data?.data) ? data.data : [];
+      return models
+        .map((m: { id?: string; display_name?: string; created_at?: string }) => {
+          const id = String(m.id || "").trim();
+          const parsedMs = m.created_at ? Date.parse(m.created_at) : NaN;
+          return {
+            id,
+            name: m.display_name?.trim() || id,
+            provider: "anthropic",
+            createdAt: Number.isFinite(parsedMs) ? Math.floor(parsedMs / 1000) : undefined,
+          } satisfies ProviderModel;
+        })
+        .filter((m: ProviderModel) => Boolean(m.id));
+    }
+
+    if (provider === "openrouter") {
+      const models = Array.isArray(data?.data) ? data.data : [];
+      const parsePer1M = (val: unknown): number | undefined => {
+        const n = typeof val === "string" ? Number(val) : typeof val === "number" ? val : NaN;
+        if (!Number.isFinite(n) || n < 0) return undefined;
+        return n * 1_000_000;
+      };
+
+      return models
+        .map(
+          (m: {
+            id?: string;
+            name?: string;
+            context_length?: number;
+            created?: number;
+            architecture?: { input_modalities?: unknown };
+            pricing?: { prompt?: unknown; completion?: unknown };
+          }) => {
+            const id = String(m.id || "").trim();
+            const inputPer1M = parsePer1M(m.pricing?.prompt);
+            const outputPer1M = parsePer1M(m.pricing?.completion);
+            const supportsVision = Array.isArray(m.architecture?.input_modalities)
+              ? m.architecture.input_modalities.includes("image")
+              : undefined;
+            const isFree =
+              id.endsWith(":free") || (inputPer1M === 0 && outputPer1M === 0);
+            const pricing =
+              inputPer1M !== undefined || outputPer1M !== undefined
+                ? { inputPer1M, outputPer1M }
+                : undefined;
+
+            return {
+              id,
+              name: m.name?.trim() || id,
+              provider: "openrouter",
+              contextWindow:
+                typeof m.context_length === "number" ? m.context_length : undefined,
+              supportsVision,
+              pricing,
+              isFree,
+              createdAt: typeof m.created === "number" ? m.created : undefined,
+            } satisfies ProviderModel;
+          },
+        )
+        .filter((m: ProviderModel) => Boolean(m.id));
+    }
+
+    // OpenAI & Groq (formato OpenAI-compatible)
+    const models = Array.isArray(data?.data) ? data.data : [];
+    return models
+      .filter((m: { active?: boolean }) => m?.active !== false)
+      .map((m: { id?: string; context_window?: number; created?: number }) => {
+        const id = String(m.id || "").trim();
+        return {
+          id,
+          name: id,
+          provider,
+          contextWindow:
+            typeof m.context_window === "number" ? m.context_window : undefined,
+          createdAt: typeof m.created === "number" ? m.created : undefined,
+        } satisfies ProviderModel;
+      })
+      .filter((m: ProviderModel) => Boolean(m.id));
+  }
+
   // ── Storage ────────────────────────────────────────────────────────────
 
   async getApiKey(): Promise<string> {
-    return sessionStorage.getItem("pbl_api_key") || "";
+    try {
+      return sessionStorage.getItem("pbl_api_key") || "";
+    } catch {
+      return "";
+    }
   }
 
   async saveApiKey(apiKey: string): Promise<void> {
-    sessionStorage.setItem("pbl_api_key", apiKey);
+    try {
+      sessionStorage.setItem("pbl_api_key", apiKey);
+    } catch {
+      // ignore restricted storage contexts
+    }
   }
 
   async deleteApiKey(): Promise<void> {
-    sessionStorage.removeItem("pbl_api_key");
+    try {
+      sessionStorage.removeItem("pbl_api_key");
+    } catch {
+      // ignore restricted storage contexts
+    }
   }
 
   // ── Export ─────────────────────────────────────────────────────────────
@@ -347,7 +729,7 @@ export class WebAdapter implements IAppService {
     format: string,
     filename: string,
   ): Promise<void> {
-    // DOCX e PDF usam bibliotecas especializadas
+    // DOCX e PDF usam bibliotecas especializadas (lazy-loaded)
     if (format === "docx") {
       const { exportDocx } = await import("./web-exporters");
       return exportDocx(content, filename || "pbl-adaptacao.docx");
@@ -357,9 +739,15 @@ export class WebAdapter implements IAppService {
       return exportPdf(content, filename || "pbl-adaptacao.pdf");
     }
 
+    // HTML converte Markdown em documento HTML formatado (exceto se já for HTML completo)
+    const finalContent =
+      format === "html" && !/^\s*<!doctype html/i.test(content)
+        ? textToHtml(content)
+        : content;
+
     // TXT, MD, HTML - download via Blob
     const mime = MIME_TYPES[format] || "text/plain";
-    const blob = new Blob([content], { type: mime });
+    const blob = new Blob([finalContent], { type: `${mime};charset=utf-8` });
     downloadBlob(blob, filename || `pbl-adaptacao.${format}`);
   }
 }

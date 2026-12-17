@@ -3,82 +3,86 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>PBL - PROMETHEUS · BRIDGE · LEARN</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..500&display=swap"
+      rel="stylesheet"
+    />
+    <meta name="theme-color" content="#181817" />
+    <title>PBL — PROMETHEUS · BRIDGE · LEARN</title>
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem("pbl_settings");
+          var theme = raw ? JSON.parse(raw).theme : "dark";
+          var resolved =
+            theme === "system"
+              ? window.matchMedia("(prefers-color-scheme: light)").matches
+                ? "light"
+                : "dark"
+              : theme === "light"
+                ? "light"
+                : "dark";
+          document.documentElement.dataset.theme = resolved;
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="bg-bg text-txt font-sans h-screen overflow-hidden flex">
     <div id="root" class="flex w-full h-full">
       <!-- Loading screen (replaced when React mounts) -->
-      <div
-        style="
-          position: fixed;
-          inset: 0;
-          display: flex;
-          flex-direction: column;
-          align-items: center;
-          justify-content: center;
-          background: #0d0d14;
-          gap: 24px;
-          animation: fadeIn 0.4s ease;
-          z-index: 9999;
-        "
-      >
-        <div
-          style="
-            font-size: 14px;
-            letter-spacing: 8px;
-            text-transform: uppercase;
-            color: #8b5cf6;
-            opacity: 0.6;
-            font-weight: 500;
-          "
-        >
-          PROMETHEUS
-        </div>
-        <div
-          style="
-            font-size: 48px;
-            font-weight: 800;
-            letter-spacing: 2px;
-            color: #e2e2f0;
-            text-shadow: 0 0 60px rgba(139, 92, 246, 0.35);
-          "
-        >
-          BRIDGE · LEARN
-        </div>
-        <div
-          style="
-            width: 36px;
-            height: 36px;
-            border: 3px solid #1a1a2e;
-            border-top-color: #8b5cf6;
+      <div class="pbl-splash">
+        <div class="pbl-splash-title">PBL</div>
+        <div class="pbl-splash-sub">PROMETHEUS · BRIDGE · LEARN</div>
+        <div class="pbl-splash-spin"></div>
+        <style>
+          .pbl-splash {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: #181817;
+            color: #f1f1ef;
+            gap: 16px;
+            font-family: "Geist", system-ui, -apple-system, sans-serif;
+            z-index: 9999;
+          }
+          :root[data-theme="light"] .pbl-splash {
+            background: #f6f5f1;
+            color: #1c1c1a;
+          }
+          .pbl-splash-title {
+            font-size: 28px;
+            font-weight: 600;
+            letter-spacing: -0.03em;
+          }
+          .pbl-splash-sub {
+            font-size: 13px;
+            color: #a1a19c;
+            letter-spacing: 0.02em;
+          }
+          :root[data-theme="light"] .pbl-splash-sub {
+            color: #575752;
+          }
+          .pbl-splash-spin {
+            width: 24px;
+            height: 24px;
+            border: 2px solid #31312e;
+            border-top-color: #8fa68e;
             border-radius: 50%;
             animation: spin 0.7s linear infinite;
-            margin-top: 20px;
-          "
-        ></div>
-        <div
-          style="
-            font-size: 11px;
-            color: #444;
-            margin-top: 12px;
-            letter-spacing: 3px;
-            font-weight: 500;
-          "
-        >
-          v0.2.0
-        </div>
-        <style>
+            margin-top: 8px;
+          }
+          :root[data-theme="light"] .pbl-splash-spin {
+            border-color: #dfddd5;
+            border-top-color: #4c6b4b;
+          }
           @keyframes spin {
             to {
               transform: rotate(360deg);
-            }
-          }
-          @keyframes fadeIn {
-            from {
-              opacity: 0;
-            }
-            to {
-              opacity: 1;
             }
           }
         </style>

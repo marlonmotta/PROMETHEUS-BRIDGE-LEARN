@@ -1,63 +1,151 @@
 /**
- * E2E Test: Fluxo crítico de geração de conteúdo.
+ * E2E Test: Fluxo critico de geracao com IA (mockada) e exportacao.
  *
- * Testa o caminho crítico da aplicação:
- * 1. Acessa a Landing page
- * 2. Navega para o Dashboard
- * 3. Seleciona uma persona
- * 4. Insere conteúdo educacional
- * 5. Verifica que o botão "Adaptar Conteúdo" está habilitado
- *
- * Nota: A geração real de IA NÃO é testada aqui (requer API key).
- * O objetivo é validar a interação UI e o fluxo de dados.
+ * Valida o caminho completo na interface atual:
+ * - Botao adaptar desabilitado sem conteudo e habilitado apos preencher texto
+ * - Geracao em modo Online (OpenAI mockado) exibindo resultado formatado
+ * - Menu de exportacao exibindo formatos DOCX, PDF e MD
+ * - Navegacao entre secoes (Inicio, Adaptar, Historico, Biblioteca, Configuracoes)
  */
 
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
-test.describe("Fluxo de Geração", () => {
-  test("landing page carrega e tem os elementos principais", async ({ page }) => {
-    await page.goto("/");
-    // Landing page deve ter o título do projeto
-    await expect(page.locator("h1")).toContainText("PROMETHEUS");
-    // Deve ter o botão/link para acessar o app
-    const ctaButton = page.getByRole("link", { name: /começar|acessar|experimentar/i });
-    await expect(ctaButton).toBeVisible();
+const MOCK_MANIFEST = {
+  version: 1,
+  personas: ["fictional/naruto.json"],
+};
+
+const MOCK_NARUTO = {
+  meta: {
+    id: "naruto",
+    display_name: "Naruto Uzumaki",
+    category: "fictional",
+    tags: ["anime", "naruto"],
+    target_age_range: "all",
+  },
+  character: {
+    universe: "Naruto",
+    role: "Ninja de Konoha",
+  },
+  prompts: {
+    system_prompt: "Voce e Naruto Uzumaki ensinando com entusiasmo.",
+    rewrite_instruction: "Adapte usando o universo ninja.",
+  },
+};
+
+const MOCK_AI_RESPONSE =
+  "## Fotossíntese Explicada pelo Naruto\n\nA fotossíntese é como um jutsu secreto das plantas! Dattebayo!\n\n1. As plantas absorvem luz solar\n2. Transformam CO2 e água em energia";
+
+async function setupOnlineApp(page: Page) {
+  await page.route(/\/personas\/manifest\.json$/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(MOCK_MANIFEST),
+    });
   });
 
-  test("dashboard carrega e exibe o seletor de personas", async ({ page }) => {
-    await page.goto("/app");
-    // Deve mostrar o seletor de personas
-    await expect(page.getByText("Seletor de Personas")).toBeVisible({ timeout: 10_000 });
-    // Deve mostrar a seção de conteúdo
-    await expect(page.getByText("Entrada de Conteúdo Educacional")).toBeVisible();
+  await page.route(/\/personas\/fictional\/naruto\.json$/, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(MOCK_NARUTO),
+    });
   });
 
-  test("botão adaptar está desabilitado sem persona e conteúdo", async ({ page }) => {
+  await page.route(/\/personas\/avatars\//, async (route) => {
+    await route.fulfill({ status: 404, body: "" });
+  });
+
+  await page.route("**/v1/chat/completions", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        choices: [{ message: { content: MOCK_AI_RESPONSE } }],
+      }),
+    });
+  });
+
+  await page.route("**/v1/models", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        data: [{ id: "gpt-4o-mini" }, { id: "gpt-5.4" }],
+      }),
+    });
+  });
+
+  // Configura modo online com chave ficticia em sessionStorage antes de carregar /app
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "pbl_settings",
+      JSON.stringify({
+        mode: "online",
+        provider: "openai",
+        model: "gpt-4o-mini",
+        interfaceLanguage: "pt-BR",
+        outputLanguage: "pt-BR",
+        outputFormat: "free",
+        theme: "dark",
+      }),
+    );
+    sessionStorage.setItem("pbl_api_key", "sk-e2e-mock-only");
+  });
+}
+
+test.describe("Fluxo de Geracao e Navegacao", () => {
+  test("botao adaptar fica desabilitado sem conteudo e habilita ao preencher", async ({ page }) => {
+    await setupOnlineApp(page);
     await page.goto("/app");
-    // Aguarda carregamento
-    await expect(page.getByText("Seletor de Personas")).toBeVisible({ timeout: 10_000 });
-    // Botão "Adaptar Conteúdo" deve estar desabilitado
+
+    await page.getByRole("button", { name: /Nova Adaptação/i }).first().click();
+    await expect(page.getByText("1. Escolha o personagem")).toBeVisible();
+
     const adaptButton = page.getByRole("button", { name: /Adaptar Conteúdo/i });
     await expect(adaptButton).toBeDisabled();
-  });
 
-  test("textarea de conteúdo aceita texto", async ({ page }) => {
-    await page.goto("/app");
-    await expect(page.getByText("Seletor de Personas")).toBeVisible({ timeout: 10_000 });
-    // Preenche o textarea
     const textarea = page.getByPlaceholder(/Cole ou digite/i);
-    await textarea.fill("A fotossíntese é o processo pelo qual as plantas produzem energia.");
-    await expect(textarea).toHaveValue(/fotossíntese/);
+    await textarea.fill("Explicar fotossintese para o 6o ano.");
+    await expect(textarea).toHaveValue(/fotossintese/);
+    await expect(adaptButton).toBeEnabled();
   });
 
-  test("settings page carrega e exibe configurações", async ({ page }) => {
+  test("gera adaptacao via API mockada e exibe opcoes de exportacao", async ({ page }) => {
+    await setupOnlineApp(page);
     await page.goto("/app");
-    await expect(page.getByText("Seletor de Personas")).toBeVisible({ timeout: 10_000 });
-    // Navega para Settings via sidebar (se disponível)
-    const settingsLink = page.getByRole("button", { name: /configurações|settings/i });
-    if (await settingsLink.isVisible()) {
-      await settingsLink.click();
-      await expect(page.getByText(/Configurações|Settings/i)).toBeVisible();
-    }
+
+    await page.getByRole("button", { name: /Nova Adaptação/i }).first().click();
+    await expect(
+      page.locator('button:visible[title="Naruto Uzumaki"]').first(),
+    ).toBeVisible();
+
+    await page
+      .getByPlaceholder(/Cole ou digite/i)
+      .fill("Explique fotossintese em 3 passos simples.");
+    await page.getByRole("button", { name: /Adaptar Conteúdo/i }).click();
+
+    await expect(page.getByText(/Dattebayo/i)).toBeVisible({ timeout: 15_000 });
+
+    // Abre menu de exportacao e valida formatos disponiveis
+    await page.getByRole("button", { name: /^Baixar$/i }).first().click();
+    await expect(page.getByRole("menuitem", { name: /Word|\.docx/i })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /PDF/i })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Markdown|\.md/i })).toBeVisible();
+  });
+
+  test("navegacao entre views principais da sidebar funciona", async ({ page }) => {
+    await setupOnlineApp(page);
+    await page.goto("/app");
+
+    await page.getByRole("button", { name: /Histórico/i }).first().click();
+    await expect(page.getByRole("heading", { name: /Histórico/i }).first()).toBeVisible();
+
+    await page.getByRole("button", { name: /Biblioteca/i }).first().click();
+    await expect(page.getByText(/Biblioteca de Personas/i)).toBeVisible();
+
+    await page.getByRole("button", { name: /Configurações/i }).first().click();
+    await expect(page.getByRole("heading", { name: /Configurações/i }).first()).toBeVisible();
   });
 });

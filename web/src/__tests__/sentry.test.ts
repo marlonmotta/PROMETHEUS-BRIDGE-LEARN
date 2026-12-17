@@ -77,4 +77,14 @@ describe("sentry module", () => {
       level: "info",
     });
   });
+
+  it("initSentry com DSN configurado chama Sentry.init", async () => {
+    vi.unstubAllEnvs();
+    vi.stubEnv("VITE_SENTRY_DSN", "https://fake@ingest.sentry.io/123");
+
+    const { initSentry: initSentry2 } = await import("../lib/sentry");
+    initSentry2();
+
+    expect(Sentry.init).toHaveBeenCalled();
+  });
 });

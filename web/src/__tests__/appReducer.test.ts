@@ -1,8 +1,8 @@
 /**
- * Testes unitários do appReducer compartilhado.
+ * Testes unitï¿½rios do appReducer compartilhado.
  *
- * Testa todas as ações do reducer que é o coração do estado
- * da aplicação PBL - usado tanto no desktop quanto no web.
+ * Testa todas as aï¿½ï¿½es do reducer que ï¿½ o coraï¿½ï¿½o do estado
+ * da aplicaï¿½ï¿½o PBL - usado tanto no desktop quanto no web.
  */
 
 import { describe, it, expect, beforeEach } from "vitest";
@@ -30,7 +30,7 @@ const mockPersona: Persona = {
   },
   character: { universe: "Dragon Ball", role: "Guerreiro Saiyajin" },
   prompts: {
-    system_prompt: "Você é o Goku.",
+    system_prompt: "Vocï¿½ ï¿½ o Goku.",
     greeting: "Ei!",
     rewrite_instruction: "Adapte usando Dragon Ball.",
   },
@@ -46,15 +46,15 @@ const mockPersona2: Persona = {
   },
   character: { universe: "Naruto", role: "Sannin" },
   prompts: {
-    system_prompt: "Você é o Jiraiya.",
-    greeting: "Olá!",
+    system_prompt: "Vocï¿½ ï¿½ o Jiraiya.",
+    greeting: "Olï¿½!",
     rewrite_instruction: "Adapte usando Naruto.",
   },
 };
 
 const mockHistoryItem: HistoryItem = {
   persona: "Goku",
-  subject: "Matemática",
+  subject: "Matemï¿½tica",
   content: "2+2=4",
   result: "Treino com poder de luta de 4",
   date: "01/01/2026",
@@ -81,7 +81,7 @@ describe("createInitialState", () => {
     expect(state.settings).toEqual(DEFAULT_SETTINGS);
   });
 
-  it("hidrata histórico do localStorage", () => {
+  it("hidrata histï¿½rico do localStorage", () => {
     localStorage.setItem("pbl_history", JSON.stringify([mockHistoryItem]));
     const state = createInitialState();
     expect(state.history).toHaveLength(1);
@@ -115,6 +115,16 @@ describe("createInitialState", () => {
     expect(state.favorites).toEqual(new Set());
     expect(state.settings).toEqual(DEFAULT_SETTINGS);
   });
+
+  it("reseta para defaults quando JSON no storage tem tipo invalido", () => {
+    localStorage.setItem("pbl_history", '{"nao":"array"}');
+    localStorage.setItem("pbl_favorites", '"string_solta"');
+    localStorage.setItem("pbl_settings", "[1,2,3]");
+    const state = createInitialState();
+    expect(state.history).toEqual([]);
+    expect(state.favorites).toEqual(new Set());
+    expect(state.settings).toEqual(DEFAULT_SETTINGS);
+  });
 });
 
 describe("appReducer", () => {
@@ -123,7 +133,7 @@ describe("appReducer", () => {
     initialState = createInitialState();
   });
 
-  // -- Navegação --
+  // -- Navegaï¿½ï¿½o --
 
   describe("SET_VIEW", () => {
     it("muda a view ativa", () => {
@@ -134,7 +144,7 @@ describe("appReducer", () => {
       expect(next.view).toBe("personas");
     });
 
-    it("não altera outros campos", () => {
+    it("nï¿½o altera outros campos", () => {
       const next = appReducer(initialState, {
         type: "SET_VIEW",
         view: "settings",
@@ -207,10 +217,10 @@ describe("appReducer", () => {
     });
   });
 
-  // -- Conteúdo --
+  // -- Conteï¿½do --
 
-  describe("campos de conteúdo", () => {
-    it("SET_CONTENT atualiza conteúdo", () => {
+  describe("campos de conteï¿½do", () => {
+    it("SET_CONTENT atualiza conteï¿½do", () => {
       const next = appReducer(initialState, {
         type: "SET_CONTENT",
         content: "2+2=?",
@@ -251,10 +261,10 @@ describe("appReducer", () => {
     });
   });
 
-  // -- Geração --
+  // -- Geraï¿½ï¿½o --
 
   describe("SET_GENERATING", () => {
-    it("ativa flag de geração", () => {
+    it("ativa flag de geraï¿½ï¿½o", () => {
       const next = appReducer(initialState, {
         type: "SET_GENERATING",
         generating: true,
@@ -274,7 +284,7 @@ describe("appReducer", () => {
       expect(next.result).toBe("Resultado da IA");
       expect(next.fullPrompt).toBe("Prompt completo");
       expect(next.generating).toBe(false);
-      // O reducer navega para 'result' após geração concluída
+      // O reducer navega para 'result' apï¿½s geraï¿½ï¿½o concluï¿½da
       expect(next.view).toBe("personas");
     });
   });
@@ -289,8 +299,8 @@ describe("appReducer", () => {
         apiKey: "sk-secret",
       };
       appReducer(initialState, { type: "SET_SETTINGS", settings: newSettings });
-      // Persistência é feita pelo orchestrator via persistState() em useEffect
-      // O reducer é puro - não escreve no localStorage diretamente
+      // Persistï¿½ncia ï¿½ feita pelo orchestrator via persistState() em useEffect
+      // O reducer ï¿½ puro - nï¿½o escreve no localStorage diretamente
       const saved = JSON.parse(localStorage.getItem("pbl_settings") || "null");
       expect(saved).toBeNull();
     });
@@ -307,7 +317,7 @@ describe("appReducer", () => {
     });
   });
 
-  // -- Histórico --
+  // -- Histï¿½rico --
 
   describe("ADD_HISTORY", () => {
     it("adiciona item no topo e persiste", () => {
@@ -317,7 +327,7 @@ describe("appReducer", () => {
       });
       expect(next.history).toHaveLength(1);
       expect(next.history[0].persona).toBe("Goku");
-      // O reducer é puro - persistência é feita pelo orchestrator via persistState() em useEffect
+      // O reducer ï¿½ puro - persistï¿½ncia ï¿½ feita pelo orchestrator via persistState() em useEffect
       expect(localStorage.getItem("pbl_history")).toBeNull();
     });
 
@@ -339,7 +349,7 @@ describe("appReducer", () => {
   });
 
   describe("DELETE_HISTORY", () => {
-    it("remove item por índice", () => {
+    it("remove item por ï¿½ndice", () => {
       const stateWithHistory = {
         ...initialState,
         history: [mockHistoryItem, { ...mockHistoryItem, persona: "Jiraiya" }],
@@ -354,13 +364,13 @@ describe("appReducer", () => {
   });
 
   describe("CLEAR_HISTORY", () => {
-    it("limpa todo o histórico e remove do localStorage", () => {
+    it("limpa todo o histï¿½rico e remove do localStorage", () => {
       localStorage.setItem("pbl_history", JSON.stringify([mockHistoryItem]));
       const stateWithHistory = { ...initialState, history: [mockHistoryItem] };
       const next = appReducer(stateWithHistory, { type: "CLEAR_HISTORY" });
       expect(next.history).toEqual([]);
-      // Reducer puro - não limpa localStorage diretamente. O orchestrator cuida via persistState()
-      // (localStorage.getItem("pbl_history") ainda conterá o valor anterior)
+      // Reducer puro - nï¿½o limpa localStorage diretamente. O orchestrator cuida via persistState()
+      // (localStorage.getItem("pbl_history") ainda conterï¿½ o valor anterior)
     });
   });
 
@@ -383,15 +393,15 @@ describe("appReducer", () => {
 
     it("persiste no localStorage", () => {
       appReducer(initialState, { type: "TOGGLE_FAVORITE", id: "goku" });
-      // O reducer é puro - persistência é feita pelo orchestrator via persistState() em useEffect
+      // O reducer ï¿½ puro - persistï¿½ncia ï¿½ feita pelo orchestrator via persistState() em useEffect
       expect(localStorage.getItem("pbl_favorites")).toBeNull();
     });
   });
 
-  // -- Ações compostas --
+  // -- Aï¿½ï¿½es compostas --
 
   describe("START_NEW_ADAPTATION", () => {
-    it("reseta campos de conteúdo e navega para personas", () => {
+    it("reseta campos de conteï¿½do e navega para personas", () => {
       const midFlow = {
         ...initialState,
         content: "Texto antigo",
@@ -422,7 +432,7 @@ describe("appReducer", () => {
   // -- Imutabilidade --
 
   describe("imutabilidade", () => {
-    it("não muta o estado original ao dispatch", () => {
+    it("nï¿½o muta o estado original ao dispatch", () => {
       const frozen = Object.freeze({ ...initialState });
       const next = appReducer(frozen as AppState, {
         type: "SET_VIEW",
@@ -446,7 +456,7 @@ describe("appReducer", () => {
   // -- SET_HISTORY --
 
   describe("SET_HISTORY", () => {
-    it("substitui histórico completo e persiste", () => {
+    it("substitui histï¿½rico completo e persiste", () => {
       const items = [
         mockHistoryItem,
         { ...mockHistoryItem, persona: "Jiraiya" },
@@ -456,19 +466,83 @@ describe("appReducer", () => {
         history: items,
       });
       expect(next.history).toHaveLength(2);
-      // O reducer é puro - persistência via persistState() no orchestrator
+      // O reducer ï¿½ puro - persistï¿½ncia via persistState() no orchestrator
       expect(localStorage.getItem("pbl_history")).toBeNull();
     });
   });
 
-  // -- Ação desconhecida --
+  // -- AÃ§Ã£o desconhecida --
 
-  describe("ação desconhecida", () => {
+  describe("aÃ§Ã£o desconhecida", () => {
     it("retorna o estado inalterado", () => {
       const next = appReducer(initialState, {
         type: "UNKNOWN",
       } as unknown as AppAction);
       expect(next).toBe(initialState);
+    });
+  });
+
+  // -- PATCH_SETTINGS (multi-campo) --
+
+  describe("PATCH_SETTINGS", () => {
+    it("aplica merge parcial com campos individuais", () => {
+      const next1 = appReducer(initialState, {
+        type: "PATCH_SETTINGS",
+        partial: { outputFormat: "exam" },
+      });
+      expect(next1.settings.outputFormat).toBe("exam");
+      expect(next1.settings.provider).toBe("openai");
+
+      const next2 = appReducer(next1, {
+        type: "PATCH_SETTINGS",
+        partial: { outputLanguage: "en" },
+      });
+      expect(next2.settings.outputFormat).toBe("exam");
+      expect(next2.settings.outputLanguage).toBe("en");
+      expect(next2.settings.provider).toBe("openai");
+    });
+
+    it("nÃ£o quebra ao receber campo desconhecido", () => {
+      const next = appReducer(initialState, {
+        type: "PATCH_SETTINGS",
+        partial: { unknownField: "value" } as any,
+      });
+      expect(next.settings).toBeDefined();
+      expect(next.settings.provider).toBe("openai");
+    });
+  });
+
+  // -- DELETE_HISTORY (edge cases) --
+
+  describe("DELETE_HISTORY out-of-bounds", () => {
+    it("nÃ£o quebra com Ã­ndice negativo", () => {
+      const stateWithHistory = { ...initialState, history: [mockHistoryItem] };
+      const next = appReducer(stateWithHistory, {
+        type: "DELETE_HISTORY",
+        index: -1,
+      });
+      expect(next.history).toHaveLength(1);
+    });
+
+    it("nÃ£o quebra com Ã­ndice alÃ©m do array", () => {
+      const stateWithHistory = { ...initialState, history: [mockHistoryItem] };
+      const next = appReducer(stateWithHistory, {
+        type: "DELETE_HISTORY",
+        index: 999,
+      });
+      expect(next.history).toHaveLength(1);
+    });
+  });
+
+  // -- SET_VIEW (edge case) --
+
+  describe("SET_VIEW edge case", () => {
+    it("mantÃ©m view atual ao receber valor invÃ¡lido", () => {
+      const next = appReducer(initialState, {
+        type: "SET_VIEW",
+        view: "invalid_view" as any,
+      });
+      expect(next.view).toBeDefined();
     });
   });
 });

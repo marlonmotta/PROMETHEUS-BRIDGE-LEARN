@@ -1,238 +1,250 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Sparkles,
-  Download,
-  Brain,
-  Users,
-  Zap,
-  BookOpen,
-  Globe,
-  Shield,
-  ArrowRight,
-} from "lucide-react";
+import Icon from "@pbl/shared/components/Icon";
+
+interface PedagogySample {
+  id: string;
+  label: string;
+  subject: string;
+  persona: string;
+  original: string;
+  adapted: string;
+}
+
+const SAMPLES: PedagogySample[] = [
+  {
+    id: "math",
+    label: "Matemática",
+    subject: "Frações e MMC",
+    persona: "Albert Einstein",
+    original:
+      "Calcule 3/4 + 1/2. Para somar frações com denominadores diferentes, primeiro encontre o mínimo múltiplo comum (MMC) dos denominadores.",
+    adapted:
+      "Imagine duas réguas com escalas diferentes: uma dividida em 4 partes e outra em 2. Antes de somar 3/4 e 1/2, precisamos calibrar os dois instrumentos na mesma medida. Como 4 é múltiplo de 2, 1/2 equivale a 2/4. Agora sim: 3/4 + 2/4 = 5/4.",
+  },
+  {
+    id: "science",
+    label: "Ciências",
+    subject: "Fotossíntese",
+    persona: "Sherlock Holmes",
+    original:
+      "Explique o processo de fotossíntese, citando os elementos necessários para a produção de glicose e liberação de oxigênio pelas plantas.",
+    adapted:
+      "Observe as pistas sobre a folha: luz solar, água absorvida pelas raízes e gás carbônico do ar. Quando combinamos esses três indícios dentro dos cloroplastos, a planta sintetiza glicose para sobreviver e libera oxigênio como evidência final.",
+  },
+  {
+    id: "portuguese",
+    label: "Português",
+    subject: "Interpretação e coerência",
+    persona: "Naruto Uzumaki",
+    original:
+      "Releia o parágrafo e identifique o conectivo que estabelece relação de causa e consequência entre as duas orações.",
+    adapted:
+      "Em uma missão em equipe, cada passo leva ao próximo! Releia o trecho e encontre a palavra que liga o motivo ao resultado da ação. Sem esse elo, a história perde o sentido e ninguém entende o plano.",
+  },
+];
+
+const CAPABILITIES = [
+  {
+    title: "Mais de 220 personagens pedagógicos",
+    desc: "Perfis de ciências, literatura, animes, jogos e esportes com vocabulário, tom de voz e faixas etárias definidas.",
+  },
+  {
+    title: "Gratuito no modo manual, sem cadastro",
+    desc: "Gere o pedido estruturado em um clique e cole no ChatGPT, Gemini ou Claude, ou conecte sua chave de API para resposta automática.",
+  },
+  {
+    title: "Importação de provas e saída pronta para imprimir",
+    desc: "Envie arquivos Word, PDF, texto ou fotos de folhas de exercícios e baixe o material adaptado em PDF escolar, Word (.docx) ou HTML.",
+  },
+  {
+    title: "Privacidade local e opção sem internet",
+    desc: "Atividades, favoritos e chaves ficam armazenados apenas no seu aparelho. No app desktop, você também pode rodar modelos locais com Ollama.",
+  },
+];
 
 export default function Landing() {
+  const [activeSampleId, setActiveSampleId] = useState(SAMPLES[0].id);
+  const sample = SAMPLES.find((s) => s.id === activeSampleId) ?? SAMPLES[0];
+
   return (
     <>
-      {/* ── Hero ───────────────────────────────────────────────── */}
-      <section className="relative overflow-hidden">
-        {/* Gradient background */}
-        <div className="absolute inset-0 bg-linear-to-b from-accent/3 via-transparent to-transparent" />
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 w-[500px] h-[400px] bg-accent/8 rounded-full blur-[140px] pointer-events-none animate-fade-in" />
-        {/* Secondary glow */}
-        <div className="absolute top-40 left-1/4 w-[250px] h-[250px] bg-gold/3 rounded-full blur-[100px] pointer-events-none animate-fade-in delay-300" />
+      {/* ── Hero editorial ─────────────────────────────────────── */}
+      <section className="border-b border-border">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16 md:py-24">
+          <div className="max-w-3xl">
+            <p className="text-[12px] font-mono text-accent tracking-[0.04em] mb-4">
+              OPEN SOURCE · GRATUITO PARA ESCOLAS, PROFESSORES E FAMÍLIAS
+            </p>
 
-        <div className="relative mx-auto max-w-6xl px-6 py-24 md:py-36 text-center">
-          {/* Badge */}
-          <div className="animate-fade-up inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-accent/10 border border-accent/20 text-accent text-xs font-medium mb-8">
-            <Sparkles size={13} />
-            Open Source · Educação Adaptativa com IA
-          </div>
+            <h1 className="text-3xl sm:text-5xl md:text-[54px] font-semibold text-txt leading-[1.08] tracking-[-0.035em]">
+              Adapte provas e atividades para o universo que o aluno ama
+            </h1>
 
-          {/* Title */}
-          <h1 className="animate-fade-up delay-100 text-4xl md:text-6xl lg:text-7xl font-bold text-txt leading-tight tracking-tight">
-            A IA veste a máscara do{" "}
-            <span className="bg-linear-to-r from-accent to-gold bg-clip-text text-transparent">
-              universo que o aluno ama
-            </span>
-          </h1>
+            <p className="mt-5 text-[15px] sm:text-[17px] text-txt-2 max-w-2xl leading-relaxed">
+              Escolha entre mais de{" "}
+              <strong className="text-txt font-medium">220 personagens</strong>,
+              cole sua atividade e receba o mesmo conteúdo pedagógico contado na
+              linguagem que o estudante já compreende.
+            </p>
 
-          <p className="animate-fade-up delay-200 mt-6 text-lg md:text-xl text-txt-2 max-w-2xl mx-auto leading-relaxed">
-            Transforme qualquer conteúdo pedagógico usando personas como{" "}
-            <strong className="text-gold">Jiraiya</strong>,{" "}
-            <strong className="text-gold">Batman</strong> e{" "}
-            <strong className="text-gold">Goku</strong>. A IA reescreve a
-            matéria na voz do personagem que engaja o estudante.
-          </p>
-
-          {/* CTA */}
-          <div className="animate-fade-up delay-300 mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
-            <Link
-              to="/app"
-              className="group inline-flex items-center gap-2 px-8 py-3.5 rounded-sm bg-accent text-white font-semibold text-base hover:bg-accent-2 transition-all animate-pulse-glow hover:shadow-[0_0_40px_rgba(139,92,246,0.4)]"
-            >
-              <Globe size={18} />
-              Acessar Web App
-              <ArrowRight
-                size={16}
-                className="group-hover:translate-x-1 transition-transform"
-              />
-            </Link>
-            <a
-              href="https://github.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/releases"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-8 py-3.5 rounded-sm border border-border text-txt font-semibold text-base hover:bg-bg-3 hover:border-accent/30 transition-all"
-            >
-              <Download size={18} />
-              Baixar Desktop
-            </a>
-          </div>
-
-          {/* Stats */}
-          <div className="animate-fade-up delay-400 mt-16 grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-8 max-w-md mx-auto">
-            {[
-              { value: "50+", label: "Personas" },
-              { value: "6", label: "Provedores IA" },
-              { value: "5", label: "Formatos Export" },
-            ].map((stat) => (
-              <div key={stat.label} className="text-center group">
-                <div className="text-2xl md:text-3xl font-bold text-accent group-hover:text-gold transition-colors">
-                  {stat.value}
-                </div>
-                <div className="text-xs text-txt-3 mt-1">{stat.label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Mockup Preview ─────────────────────────────────────── */}
-      <section className="mx-auto max-w-5xl px-6 -mt-4 mb-20 animate-scale-in delay-500">
-        <div className="relative group">
-          {/* Glow effect */}
-          <div className="absolute -inset-2 bg-linear-to-r from-accent/20 via-gold/10 to-accent/20 rounded-lg blur-xl opacity-40 group-hover:opacity-80 transition-opacity duration-500" />
-          <div className="relative rounded-lg overflow-hidden border border-border shadow-2xl shadow-accent/5">
-            <img
-              src="/mockup-desktop.webp"
-              alt="Interface do PBL - Seleção de persona, entrada de conteúdo e resultado adaptado pela IA"
-              className="w-full h-auto"
-            />
-            {/* Top reflection */}
-            <div className="absolute inset-0 bg-linear-to-b from-white/2 to-transparent pointer-events-none" />
-          </div>
-        </div>
-        <p className="text-center text-xs text-txt-3 mt-4 animate-fade-in delay-600">
-          Interface do PBL - selecione a persona, cole o conteúdo, e veja a IA
-          transformar o material
-        </p>
-      </section>
-
-      {/* ── Features ───────────────────────────────────────────── */}
-      <section className="mx-auto max-w-6xl px-6 py-24">
-        <div className="text-center mb-16">
-          <h2 className="text-3xl md:text-4xl font-bold text-txt">
-            Como funciona
-          </h2>
-          <p className="mt-3 text-txt-2 max-w-xl mx-auto">
-            Uma plataforma pensada para professores que querem engajar alunos
-            através do universo que eles já amam.
-          </p>
-        </div>
-
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {[
-            {
-              icon: <Users size={22} />,
-              title: "Catálogo de Personas",
-              desc: "Mais de 50 personas de anime, games, ciência e cultura pop. Cada uma com voz, pedagogia e prompts únicos.",
-            },
-            {
-              icon: <Brain size={22} />,
-              title: "IA Adaptativa",
-              desc: "Suporte a OpenAI, Anthropic, Gemini, Groq, OpenRouter e Ollama (offline). Escolha o provedor que preferir.",
-            },
-            {
-              icon: <Zap size={22} />,
-              title: "Modo Manual",
-              desc: "Não tem API key? O PBL gera o prompt perfeito para você colar em qualquer chat de IA.",
-            },
-            {
-              icon: <BookOpen size={22} />,
-              title: "Multi-formato",
-              desc: "Exporte em TXT, Markdown, HTML, DOCX, e template de prova escolar pronto para imprimir.",
-            },
-            {
-              icon: <Shield size={22} />,
-              title: "Privacidade",
-              desc: "Sua API key é armazenada localmente. Nenhum dado é enviado a servidores terceiros pelo PBL.",
-            },
-            {
-              icon: <Globe size={22} />,
-              title: "Web + Desktop",
-              desc: "Use direto no navegador ou baixe o app desktop leve (~10MB). Mesmo código, mesma experiência.",
-            },
-          ].map((feature, i) => (
-            <div
-              key={feature.title}
-              className={`group p-6 rounded-lg bg-bg-2 border border-border hover:border-accent/30 transition-all duration-300 hover:shadow-[0_0_30px_rgba(139,92,246,0.06)] hover:-translate-y-1`}
-              style={{ animationDelay: `${i * 100}ms` }}
-            >
-              <div className="w-10 h-10 rounded-sm bg-accent/10 flex items-center justify-center text-accent mb-4 group-hover:bg-accent/20 group-hover:scale-110 transition-all duration-300">
-                {feature.icon}
-              </div>
-              <h3 className="text-base font-semibold text-txt mb-2 group-hover:text-accent transition-colors">
-                {feature.title}
-              </h3>
-              <p className="text-sm text-txt-2 leading-relaxed">
-                {feature.desc}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ── How it works ───────────────────────────────────────── */}
-      <section className="bg-bg-2 border-y border-border">
-        <div className="mx-auto max-w-6xl px-6 py-24">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold text-txt">
-              3 passos para transformar o aprendizado
-            </h2>
-          </div>
-
-          <div className="grid md:grid-cols-3 gap-8">
-            {[
-              {
-                step: "01",
-                title: "Escolha a Persona",
-                desc: "Selecione o personagem que mais engaja seu aluno. Jiraiya para Naruto fans, Batman para DC lovers, Tesla para curiosos de ciência.",
-              },
-              {
-                step: "02",
-                title: "Cole o Conteúdo",
-                desc: "Insira a matéria - equações, verbos, fotossíntese - qualquer conteúdo pedagógico que queira adaptar.",
-              },
-              {
-                step: "03",
-                title: "Gere e Exporte",
-                desc: "A IA reescreve tudo na voz da persona. Exporte como Word, PDF, ou Markdown para usar em sala de aula.",
-              },
-            ].map((item) => (
-              <div
-                key={item.step}
-                className="text-center group p-6 rounded-lg border border-transparent hover:border-accent/10 hover:bg-accent/2 transition-all duration-300"
+            <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+              <Link
+                to="/app"
+                className="pbl-btn-primary h-11 px-6 text-[14px]"
               >
-                <div className="text-5xl font-bold text-accent/20 mb-4 group-hover:text-accent/40 transition-colors">
-                  {item.step}
+                <span>Acessar Web App</span>
+                <Icon name="arrow-right" size={15} />
+              </Link>
+              <a
+                href="https://github.com/marlonmotta/PROMETHEUS-BRIDGE-LEARN/releases"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pbl-btn-secondary h-11 px-6 text-[14px]"
+              >
+                <Icon name="download" size={15} />
+                <span>Baixar para Computador</span>
+              </a>
+            </div>
+          </div>
+
+          {/* Interactive Before / After pedagogy demonstration */}
+          <div className="mt-14 bg-bg-2 border border-border rounded overflow-hidden">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 py-3.5 border-b border-border">
+              <div className="text-[13px] font-medium text-txt">
+                Veja na prática:{" "}
+                <span className="text-txt-2 font-normal">{sample.subject}</span>
+              </div>
+              <div
+                role="tablist"
+                aria-label="Exemplos por disciplina"
+                className="flex items-center gap-1 flex-wrap"
+              >
+                {SAMPLES.map((item) => {
+                  const active = item.id === sample.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setActiveSampleId(item.id)}
+                      className={`px-3 py-1.5 rounded-[6px] text-[12px] font-medium transition-colors ${
+                        active
+                          ? "bg-bg-3 text-txt border border-border-strong"
+                          : "text-txt-2 hover:text-txt border border-transparent"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="grid md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-border">
+              <div className="p-5 sm:p-6 space-y-2.5">
+                <div className="text-[12px] font-mono text-txt-3">
+                  ATIVIDADE ORIGINAL
                 </div>
-                <h3 className="text-lg font-semibold text-txt mb-2">
-                  {item.title}
+                <p className="text-[14px] sm:text-[15px] text-txt-2 leading-relaxed">
+                  “{sample.original}”
+                </p>
+              </div>
+              <div className="p-5 sm:p-6 space-y-2.5 bg-bg/40">
+                <div className="text-[12px] font-mono text-accent">
+                  ADAPTADA COM {sample.persona.toUpperCase()}
+                </div>
+                <p className="text-[14px] sm:text-[15px] text-txt leading-relaxed">
+                  “{sample.adapted}”
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Product Preview ────────────────────────────────────── */}
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 py-16 md:py-20">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+          <div className="max-w-xl">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-txt tracking-[-0.025em]">
+              Tudo na mesma tela, em três passos diretos
+            </h2>
+            <p className="mt-2.5 text-[14px] sm:text-[15px] text-txt-2 leading-relaxed">
+              Ideal para estudantes neurodivergentes (TDAH, TEA, hiperfoco) e
+              para qualquer turma que aprende melhor quando a matéria conversa
+              com seus interesses.
+            </p>
+          </div>
+          <div className="text-[12px] font-mono text-txt-3 tabular-nums shrink-0">
+            Web · Windows · macOS · Linux
+          </div>
+        </div>
+
+        <div className="rounded overflow-hidden border border-border bg-bg-2">
+          <img
+            src="/mockup-desktop.webp"
+            alt="Tela do aplicativo PBL mostrando seleção de personagem, editor de atividade e resultado adaptado"
+            className="w-full h-auto block"
+          />
+        </div>
+      </section>
+
+      {/* ── Capabilities (editorial list, hairline dividers) ───── */}
+      <section className="bg-bg-2 border-y border-border">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16 md:py-20">
+          <div className="max-w-2xl mb-10">
+            <h2 className="text-2xl sm:text-3xl font-semibold text-txt tracking-[-0.025em]">
+              Feito para o ritmo real da sala de aula
+            </h2>
+            <p className="mt-2.5 text-[14px] sm:text-[15px] text-txt-2 leading-relaxed">
+              Sem treinamento técnico nem configurações obrigatórias para começar.
+            </p>
+          </div>
+
+          <div className="grid md:grid-cols-2 border-t border-border">
+            {CAPABILITIES.map((cap, idx) => (
+              <div
+                key={cap.title}
+                className={`py-6 sm:py-7 border-b border-border space-y-2 ${
+                  idx % 2 === 0 ? "md:pr-8" : "md:pl-8 md:border-l"
+                }`}
+              >
+                <div className="text-[12px] font-mono text-accent">
+                  0{idx + 1}
+                </div>
+                <h3 className="text-[16px] font-semibold text-txt tracking-[-0.01em]">
+                  {cap.title}
                 </h3>
-                <p className="text-sm text-txt-2 leading-relaxed">
-                  {item.desc}
+                <p className="text-[14px] text-txt-2 leading-relaxed">
+                  {cap.desc}
                 </p>
               </div>
             ))}
           </div>
+        </div>
+      </section>
 
-          {/* CTA final */}
-          <div className="mt-16 text-center">
-            <Link
-              to="/app"
-              className="group inline-flex items-center gap-2 px-8 py-3.5 rounded-sm bg-accent text-white font-semibold text-base hover:bg-accent-2 transition-all hover:shadow-[0_0_30px_rgba(139,92,246,0.3)]"
-            >
-              <Sparkles size={18} />
-              Começar agora - grátis
-              <ArrowRight
-                size={16}
-                className="group-hover:translate-x-1 transition-transform"
-              />
-            </Link>
-            <p className="mt-3 text-xs text-txt-3">
-              Sem cadastro. Sem cartão. 100% gratuito e open source.
+      {/* ── Final CTA ──────────────────────────────────────────── */}
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 py-16 md:py-20">
+        <div className="bg-bg-2 border border-border rounded p-6 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="max-w-xl">
+            <h2 className="text-xl sm:text-2xl font-semibold text-txt tracking-[-0.02em]">
+              Experimente sua primeira adaptação agora
+            </h2>
+            <p className="mt-2 text-[14px] text-txt-2 leading-relaxed">
+              Abra direto no navegador, teste com o exemplo pronto e baixe em
+              PDF ou Word em menos de um minuto.
             </p>
           </div>
+          <Link
+            to="/app"
+            className="pbl-btn-primary h-11 px-6 text-[14px] shrink-0"
+          >
+            <span>Começar a usar agora</span>
+            <Icon name="arrow-right" size={15} />
+          </Link>
         </div>
       </section>
     </>

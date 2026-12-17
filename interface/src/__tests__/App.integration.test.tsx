@@ -71,7 +71,9 @@ describe("App - inicialização", () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(invoke).toHaveBeenCalledWith("check_ollama");
+      expect(invoke).toHaveBeenCalledWith("check_ollama", {
+        ollamaUrl: "http://localhost:11434",
+      });
     });
   });
 
